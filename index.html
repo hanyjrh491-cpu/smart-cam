@@ -3,60 +3,120 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>نظام الرصد والتصنيف الذكي</title>
-  <!-- مكتبات الذكاء الاصطناعي TensorFlow.js و نموذج COCO-SSD -->
+  <title>نظام الرادار الذكي | هاني جعره</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    :root {
+      --bg-main: #05070b;
+      --bg-card: #0d121a;
+      --gold: #d4af37;
+      --gold-light: #f5d36c;
+      --emerald: #00ff88;
+      --crimson: #ff2a55;
+      --border: rgba(212, 175, 55, 0.28);
+      --text-main: #f4f6f9;
+      --text-muted: #8b949e;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, system-ui, sans-serif; }
+
     body {
-      background: #0d1117;
-      color: #f0f6fc;
+      background: radial-gradient(circle at top, #111827 0%, var(--bg-main) 65%);
+      color: var(--text-main);
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      min-height: 100vh;
-      overflow-x: hidden;
+      align-items: center;
+      padding-bottom: 26px;
     }
+
     header {
-      background: #161b22;
+      width: 100%;
+      background: rgba(13, 18, 26, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
       padding: 12px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid #30363d;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    header h1 { font-size: 16px; font-weight: 700; color: #58a6ff; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+    }
+
+    header h1 {
+      font-size: 16px;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--gold-light), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
     .status-badge {
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 20px;
-      background: #21262d;
-      color: #ffa657;
-      font-weight: 600;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(212, 175, 55, 0.12);
+      color: var(--gold-light);
+      border: 1px solid var(--border);
+      font-weight: 700;
     }
-    .status-badge.ready { background: rgba(0, 230, 118, 0.15); color: #00e676; }
-    .status-badge.recording { background: rgba(255, 23, 68, 0.2); color: #ff5252; animation: pulse 1.2s infinite; }
+
+    .status-badge.ready {
+      background: rgba(0, 255, 136, 0.12);
+      color: var(--emerald);
+      border-color: rgba(0, 255, 136, 0.35);
+    }
+
+    .status-badge.recording {
+      background: rgba(255, 42, 85, 0.22);
+      color: #ff6b8b;
+      border-color: rgba(255, 42, 85, 0.55);
+      animation: pulse 1s infinite;
+    }
 
     @keyframes pulse {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+      50% { opacity: 0.45; }
+    }
+
+    .viewer-wrapper {
+      width: 95%;
+      max-width: 720px;
+      margin-top: 12px;
+      border-radius: 16px;
+      padding: 3px;
+      background: linear-gradient(135deg, var(--gold), rgba(212, 175, 55, 0.15), var(--gold));
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8);
     }
 
     .viewer-container {
       position: relative;
       width: 100%;
-      max-width: 720px;
-      margin: 10px auto;
       background: #000;
-      border-radius: 12px;
+      border-radius: 14px;
       overflow: hidden;
-      border: 1px solid #30363d;
+      min-height: 260px;
       display: flex;
       justify-content: center;
       align-items: center;
-      min-height: 320px;
     }
-    /* إبقاء عنصر الفيديو نشطاً في الخلفية لكي لا يتوقف فك التشفير على الجوال */
+
     #webcam {
       position: fixed;
       width: 1px;
@@ -64,102 +124,226 @@
       opacity: 0;
       pointer-events: none;
     }
+
     #outputCanvas {
       width: 100%;
       height: auto;
       display: block;
     }
 
-    .stats-bar {
-      display: flex;
-      justify-content: space-around;
-      max-width: 720px;
+    .stats-grid {
       width: 95%;
-      margin: 4px auto;
-      background: #161b22;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid #30363d;
-      font-size: 14px;
+      max-width: 720px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin-top: 10px;
     }
-    .stat-human { color: #00e676; font-weight: bold; }
-    .stat-other { color: #ff5252; font-weight: bold; }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 6px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-val {
+      font-size: 16px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .val-human { color: var(--emerald); }
+    .val-other { color: var(--crimson); }
+    .val-timer { color: var(--gold-light); }
+    .val-fps { color: #58a6ff; }
 
     .controls {
-      max-width: 720px;
       width: 95%;
-      margin: 8px auto 20px;
+      max-width: 720px;
+      margin-top: 10px;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: 9px;
     }
+
     button, .download-btn {
-      padding: 13px 12px;
-      border: none;
-      border-radius: 10px;
-      font-size: 14px;
+      padding: 13px 10px;
+      border-radius: 12px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
       text-align: center;
       text-decoration: none;
-      transition: transform 0.1s;
+      transition: transform 0.15s ease, background 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
+
     button:active { transform: scale(0.97); }
-    .btn-record { background: #da3633; color: #fff; grid-column: span 2; font-size: 16px; }
-    .btn-record.active { background: #8957e5; }
-    .btn-auto { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
-    .btn-auto.active { background: #1f6feb; color: #fff; border-color: #58a6ff; }
-    .btn-switch { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
-    .download-btn {
-      background: #238636;
-      color: #fff;
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-record {
       grid-column: span 2;
-      display: none;
+      background: linear-gradient(135deg, #c81d3b, #8f1127);
+      border: 1px solid rgba(255, 107, 139, 0.45);
+      color: #fff;
+      font-size: 15px;
+      padding: 15px;
+      box-shadow: 0 6px 20px rgba(200, 29, 59, 0.35);
     }
-    #errorMsg {
-      color: #ff7b72;
-      text-align: center;
-      padding: 12px;
+
+    .btn-record.active {
+      background: linear-gradient(135deg, #6d28d9, #4c1d95);
+      border-color: #a78bfa;
+      box-shadow: 0 6px 20px rgba(109, 40, 217, 0.4);
+    }
+
+    .btn-toggle.active {
+      background: rgba(212, 175, 55, 0.18);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    .download-btn {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #059669, #047857);
+      border-color: var(--emerald);
+      color: #fff;
       font-size: 14px;
       display: none;
+    }
+
+    #errorMsg {
+      width: 95%;
+      max-width: 720px;
+      background: rgba(255, 42, 85, 0.15);
+      border: 1px solid var(--crimson);
+      color: #ff8fa3;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 13px;
+      text-align: center;
+      display: none;
+    }
+
+    footer {
+      width: 95%;
+      max-width: 720px;
+      margin-top: 18px;
+      background: linear-gradient(145deg, #111722, #090c12);
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      padding: 15px 16px;
+      text-align: center;
+      box-shadow: 0 8px 25px rgba(212, 175, 55, 0.14);
+    }
+
+    footer .credit-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+    }
+
+    footer .credit-phone {
+      display: inline-block;
+      direction: ltr;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: rgba(0, 255, 136, 0.09);
+      border: 1px solid rgba(0, 255, 136, 0.35);
+      padding: 6px 20px;
+      border-radius: 999px;
+      text-decoration: none;
+      letter-spacing: 1.2px;
     }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>رادار الكاميرا الذكي</h1>
-    <span id="statusBadge" class="status-badge">جاري تحميل الذكاء الاصطناعي...</span>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>رادار الرصد الذكي TURBO</h1>
+    </div>
+    <span id="statusBadge" class="status-badge">جاري تشغيل المحرك...</span>
   </header>
 
   <div id="errorMsg"></div>
 
-  <div class="viewer-container">
-    <video id="webcam" autoplay playsinline muted></video>
-    <canvas id="outputCanvas"></canvas>
+  <div class="viewer-wrapper">
+    <div class="viewer-container">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="outputCanvas"></canvas>
+    </div>
   </div>
 
-  <div class="stats-bar">
-    <div>بشر (أخضر): <span id="humanCount" class="stat-human">0</span></div>
-    <div>أجسام أخرى (أحمر): <span id="otherCount" class="stat-other">0</span></div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">بشر (أخضر)</div>
+      <div id="humanCount" class="stat-val val-human">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">أجسام (أحمر)</div>
+      <div id="otherCount" class="stat-val val-other">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">السرعة</div>
+      <div id="fpsCounter" class="stat-val val-fps">30</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">التسجيل</div>
+      <div id="recTimer" class="stat-val val-timer">00:00</div>
+    </div>
   </div>
 
   <div class="controls">
-    <button id="recordBtn" class="btn-record" disabled>بدء تسجيل الفيديو</button>
-    <button id="autoRecordBtn" class="btn-auto">التسجيل التلقائي عند الرصد: متوقف</button>
-    <button id="switchCamBtn" class="btn-switch">تبديل الكاميرا (خلفية/أمامية)</button>
-    <a id="downloadLink" class="download-btn" download="smart_cam_record.webm">تحميل الفيديو المسجل على الجوال</a>
+    <button id="recordBtn" class="btn-record" disabled>● بدء تسجيل الفيديو الانسيابي</button>
+    <button id="autoRecordBtn" class="btn-toggle">التسجيل التلقائي: متوقف</button>
+    <button id="soundBtn" class="btn-toggle">تنبيه صوتي: متوقف</button>
+    <button id="torchBtn" class="btn-toggle">الفلاش / الكشاف: متوقف</button>
+    <button id="switchCamBtn">تبديل الكاميرا</button>
+    <a id="downloadLink" class="download-btn">⬇ حفظ الفيديو على الجوال</a>
   </div>
+
+  <footer>
+    <div class="credit-title">من إعداد وتقديم: هاني جعره</div>
+    <a href="tel:773329391" class="credit-phone">📞 773329391</a>
+  </footer>
 
   <script>
     const video = document.getElementById('webcam');
     const canvas = document.getElementById('outputCanvas');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+
+    // كانفاس مصغّر في الخلفية لتسريع الذكاء الاصطناعي ومنع تقطيع الفيديو نهائياً
+    const aiCanvas = document.createElement('canvas');
+    const aiCtx = aiCanvas.getContext('2d', { alpha: false });
+
     const statusBadge = document.getElementById('statusBadge');
     const humanCountEl = document.getElementById('humanCount');
     const otherCountEl = document.getElementById('otherCount');
+    const fpsCounterEl = document.getElementById('fpsCounter');
+    const recTimerEl = document.getElementById('recTimer');
     const recordBtn = document.getElementById('recordBtn');
     const autoRecordBtn = document.getElementById('autoRecordBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const torchBtn = document.getElementById('torchBtn');
     const switchCamBtn = document.getElementById('switchCamBtn');
     const downloadLink = document.getElementById('downloadLink');
     const errorMsg = document.getElementById('errorMsg');
@@ -167,18 +351,28 @@
     let model = null;
     let currentStream = null;
     let useFrontCamera = false;
-    let predictions = [];
-    let isDetecting = false;
+    let trackedObjects = [];
+    let renderGeneration = 0;
 
-    // متغيرات التسجيل
+    // متغيرات التسجيل والأداء
     let mediaRecorder = null;
     let recordedChunks = [];
     let isRecording = false;
     let autoRecordEnabled = false;
+    let soundAlertEnabled = false;
+    let torchEnabled = false;
     let lastDetectionTime = 0;
-    const AUTO_STOP_DELAY = 5000; // إيقاف التسجيل التلقائي بعد 5 ثوانٍ من اختفاء الحركة
+    let lastBeepTime = 0;
+    let recordStartTime = 0;
+    let timerInterval = null;
+    const AUTO_STOP_DELAY = 5000;
 
-    // قاموس ترجمة 80 صنفاً من نموذج COCO-SSD إلى العربية
+    // حساب FPS الفعلي
+    let frameCount = 0;
+    let lastFpsUpdate = performance.now();
+
+    const ignoredFalseClasses = new Set(['refrigerator', 'bed', 'toilet', 'couch', 'dining table', 'sink']);
+
     const arabicLabels = {
       person: 'بشر',
       bicycle: 'دراجة هوائية',
@@ -190,9 +384,6 @@
       truck: 'شاحنة',
       boat: 'قارب',
       'traffic light': 'إشارة مرور',
-      'fire hydrant': 'صنبور إطفاء',
-      'stop sign': 'لافتة توقف',
-      'parking meter': 'عداد مواقف',
       bench: 'مقعد',
       bird: 'طائر',
       cat: 'قطة',
@@ -200,95 +391,68 @@
       horse: 'حصان',
       sheep: 'خروف',
       cow: 'بقرة',
-      elephant: 'فيل',
-      bear: 'دب',
-      zebra: 'حمار وحشي',
-      giraffe: 'زرافة',
       backpack: 'حقيبة ظهر',
       umbrella: 'مظلة',
       handbag: 'حقيبة يد',
-      tie: 'ربطة عنق',
       suitcase: 'حقيبة سفر',
-      frisbee: 'طبق طائر',
-      skis: 'زلاجات',
-      snowboard: 'لوح تزلج',
       'sports ball': 'كرة',
-      kite: 'طائرة ورقية',
-      'baseball bat': 'مضرب',
-      'baseball glove': 'قفاز',
-      skateboard: 'لوح تزلج',
-      surfboard: 'لوح ركوب أمواج',
-      'tennis racket': 'مضرب تنس',
-      bottle: 'زجاجة / قارورة',
-      'wine glass': 'كأس',
+      bottle: 'قارورة',
       cup: 'كوب',
-      fork: 'شوكة',
-      knife: 'سكين',
-      spoon: 'ملعقة',
-      bowl: 'وعاء',
-      banana: 'موزة',
-      apple: 'تفاحة',
-      sandwich: 'ساندويتش',
-      orange: 'برتقالة',
-      broccoli: 'بروكلي',
-      carrot: 'جزر',
-      'hot dog': 'هوت دوج',
-      pizza: 'بيتزا',
-      donut: 'دونات',
-      cake: 'كيك',
       chair: 'كرسي',
-      couch: 'أريكة / كنب',
       'potted plant': 'نبتة',
-      bed: 'سرير',
-      'dining table': 'طاولة',
-      toilet: 'مرحاض',
-      tv: 'شاشة / تلفاز',
+      tv: 'شاشة',
       laptop: 'لابتوب',
-      mouse: 'فأرة حاسوب',
-      remote: 'ريموت تحكم',
-      keyboard: 'لوحة مفاتيح',
-      'cell phone': 'هاتف جوال',
-      microwave: 'ميكروويف',
-      oven: 'فرن',
-      toaster: 'محمصة',
-      sink: 'مغسلة',
-      refrigerator: 'ثلاجة',
+      'cell phone': 'جوال',
       book: 'كتاب',
-      clock: 'ساعة',
-      vase: 'مزهرية',
-      scissors: 'مقص',
-      'teddy bear': 'دمية',
-      'hair drier': 'مجفف شعر',
-      toothbrush: 'فرشاة أسنان'
+      clock: 'ساعة'
     };
 
-    // منع انطفاء شاشة الجوال أثناء المراقبة
     async function keepScreenAwake() {
       try {
-        if ('wakeLock' in navigator) {
-          await navigator.wakeLock.request('screen');
-        }
-      } catch (e) {
-        console.log('WakeLock non-critical error:', e);
-      }
+        if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
+      } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') keepScreenAwake();
     });
 
-    // تشغيل الكاميرا
+    function playBeep() {
+      if (!soundAlertEnabled) return;
+      const now = Date.now();
+      if (now - lastBeepTime < 2500) return;
+      lastBeepTime = now;
+      try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.18);
+      } catch (e) {}
+    }
+
     async function startCamera() {
+      renderGeneration++;
       if (currentStream) {
         currentStream.getTracks().forEach(track => track.stop());
       }
+      torchEnabled = false;
+      torchBtn.classList.remove('active');
+      torchBtn.textContent = 'الفلاش / الكشاف: متوقف';
       errorMsg.style.display = 'none';
 
       const constraints = {
         audio: false,
         video: {
           facingMode: useFrontCamera ? 'user' : 'environment',
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+          width: { ideal: 854 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 30, max: 30 }
         }
       };
 
@@ -299,141 +463,313 @@
           video.onloadedmetadata = () => {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
+
+            // ضبط الكانفاس المصغر للتحليل السريع (عرض 320 بكسل فقط)
+            aiCanvas.width = 320;
+            aiCanvas.height = Math.max(180, Math.round((video.videoHeight / video.videoWidth) * 320));
             resolve();
           };
         });
         await video.play();
         keepScreenAwake();
+        startSyncedRenderLoop(renderGeneration);
       } catch (err) {
         errorMsg.style.display = 'block';
-        errorMsg.textContent = 'تعذر فتح الكاميرا. تأكد من فتح الرابط عبر HTTPS ومنح صلاحية الكاميرا للمتصفح.';
+        errorMsg.textContent = 'تعذر فتح الكاميرا. تأكد من فتح الرابط عبر HTTPS ومنح صلاحية الكاميرا.';
       }
     }
 
-    // حلقة التحليل بالذكاء الاصطناعي
-    async function detectObjects() {
-      if (model && video.readyState === 4 && !isDetecting) {
-        isDetecting = true;
-        try {
-          const results = await model.detect(video);
-          predictions = results.filter(p => p.score >= 0.50);
+    torchBtn.addEventListener('click', async () => {
+      if (!currentStream) return;
+      const track = currentStream.getVideoTracks()[0];
+      try {
+        const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+        if (!capabilities.torch) {
+          alert('الكاميرا الحالية لا تدعم تشغيل الفلاش.');
+          return;
+        }
+        torchEnabled = !torchEnabled;
+        await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        torchBtn.classList.toggle('active', torchEnabled);
+        torchBtn.textContent = `الفلاش / الكشاف: ${torchEnabled ? 'يعمل' : 'متوقف'}`;
+      } catch (e) {
+        alert('تعذر تشغيل الفلاش على هذا المتصفح.');
+      }
+    });
 
-          let humans = 0;
-          let others = 0;
-          predictions.forEach(p => {
-            if (p.class === 'person') humans++;
-            else others++;
+    function getOverlapRatio(boxA, boxB) {
+      const xA = Math.max(boxA[0], boxB[0]);
+      const yA = Math.max(boxA[1], boxB[1]);
+      const xB = Math.min(boxA[0] + boxA[2], boxB[0] + boxB[2]);
+      const yB = Math.min(boxA[1] + boxA[3], boxB[1] + boxB[3]);
+      const interArea = Math.max(0, xB - xA) * Math.max(0, yB - yA);
+      const areaA = boxA[2] * boxA[3];
+      return areaA > 0 ? interArea / areaA : 0;
+    }
+
+    // حلقة التحليل الخفيفة على الصورة المصغرة (تمنع اختناق المعالج تماماً)
+    async function detectionLoop() {
+      if (model && video.readyState === 4 && aiCanvas.width > 0) {
+        try {
+          aiCtx.drawImage(video, 0, 0, aiCanvas.width, aiCanvas.height);
+          const rawResults = await model.detect(aiCanvas, 8, 0.56);
+
+          const scaleX = canvas.width / aiCanvas.width;
+          const scaleY = canvas.height / aiCanvas.height;
+
+          const scaledValid = rawResults
+            .filter(p => !ignoredFalseClasses.has(p.class))
+            .map(p => ({
+              class: p.class,
+              score: p.score,
+              bbox: [
+                p.bbox[0] * scaleX,
+                p.bbox[1] * scaleY,
+                p.bbox[2] * scaleX,
+                p.bbox[3] * scaleY
+              ]
+            }));
+
+          const persons = scaledValid.filter(p => p.class === 'person');
+          const others = scaledValid.filter(p => {
+            if (p.class === 'person') return false;
+            return !persons.some(person => getOverlapRatio(p.bbox, person.bbox) > 0.45);
           });
 
-          humanCountEl.textContent = humans;
-          otherCountEl.textContent = others;
+          const finalDetections = [...persons, ...others];
+          const now = Date.now();
+          const updatedTracks = [];
 
-          // منطق التسجيل التلقائي عند رصد أي جسم أو بشر
+          finalDetections.forEach(det => {
+            const isPerson = det.class === 'person';
+            const [tx, ty, tw, th] = det.bbox;
+            const tcx = tx + tw / 2;
+            const tcy = ty + th / 2;
+
+            let bestMatch = null;
+            let bestDist = 150;
+            trackedObjects.forEach(prev => {
+              if (prev.matched || prev.isPerson !== isPerson) return;
+              const pcx = prev.target[0] + prev.target[2] / 2;
+              const pcy = prev.target[1] + prev.target[3] / 2;
+              const dist = Math.hypot(tcx - pcx, tcy - pcy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestMatch = prev;
+              }
+            });
+
+            if (bestMatch) {
+              bestMatch.matched = true;
+              bestMatch.target = det.bbox;
+              bestMatch.score = det.score;
+              bestMatch.class = det.class;
+              bestMatch.lastSeen = now;
+              updatedTracks.push(bestMatch);
+            } else {
+              updatedTracks.push({
+                isPerson,
+                class: det.class,
+                score: det.score,
+                current: [...det.bbox],
+                target: [...det.bbox],
+                lastSeen: now,
+                matched: true
+              });
+            }
+          });
+
+          trackedObjects.forEach(prev => {
+            if (!prev.matched && (now - prev.lastSeen < 280)) {
+              updatedTracks.push(prev);
+            }
+            prev.matched = false;
+          });
+
+          trackedObjects = updatedTracks;
+
+          humanCountEl.textContent = persons.length;
+          otherCountEl.textContent = others.length;
+
+          if (persons.length > 0) playBeep();
+
           if (autoRecordEnabled) {
-            if (predictions.length > 0) {
-              lastDetectionTime = Date.now();
+            if (finalDetections.length > 0) {
+              lastDetectionTime = now;
               if (!isRecording) startRecording(true);
-            } else if (isRecording && (Date.now() - lastDetectionTime > AUTO_STOP_DELAY)) {
+            } else if (isRecording && (now - lastDetectionTime > AUTO_STOP_DELAY)) {
               stopRecording();
             }
           }
-        } catch (e) {
-          console.error(e);
+        } catch (e) {}
+      }
+      setTimeout(detectionLoop, 140);
+    }
+
+    function drawHudBrackets(x, y, w, h, color, lineWidth) {
+      const corner = Math.min(w, h) * 0.22;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
+      ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
+      ctx.moveTo(x, y + h - corner); ctx.lineTo(x, y + h); ctx.lineTo(x + corner, y + h);
+      ctx.moveTo(x + w - corner, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - corner);
+      ctx.stroke();
+    }
+
+    function drawFrame() {
+      if (video.readyState < 2) return;
+
+      // حساب FPS الفعلي
+      frameCount++;
+      const nowPerf = performance.now();
+      if (nowPerf - lastFpsUpdate >= 1000) {
+        fpsCounterEl.textContent = frameCount;
+        frameCount = 0;
+        lastFpsUpdate = nowPerf;
+      }
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+
+      const lineWidth = Math.max(3, Math.round(canvas.width / 190));
+      const fontSize = Math.max(15, Math.round(canvas.width / 34));
+      ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+
+      trackedObjects.forEach(obj => {
+        for (let i = 0; i < 4; i++) {
+          obj.current[i] += (obj.target[i] - obj.current[i]) * 0.45;
         }
-        isDetecting = false;
+
+        const [x, y, w, h] = obj.current;
+        const color = obj.isPerson ? '#00ff88' : '#ff2a55';
+        const name = obj.isPerson ? 'بشر' : (arabicLabels[obj.class] || obj.class);
+        const conf = Math.round(obj.score * 100);
+        const labelText = `${name} ${conf}%`;
+
+        drawHudBrackets(x, y, w, h, color, lineWidth);
+
+        const textWidth = ctx.measureText(labelText).width;
+        const badgeW = textWidth + 18;
+        const badgeH = fontSize + 10;
+        const badgeX = Math.max(4, Math.min(x, canvas.width - badgeW - 4));
+        const badgeY = y > badgeH + 4 ? y - badgeH - 2 : y + 4;
+
+        ctx.fillStyle = color;
+        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+
+        ctx.fillStyle = obj.isPerson ? '#04130a' : '#ffffff';
+        ctx.fillText(labelText, badgeX + 9, badgeY + fontSize + 1);
+      });
+
+      // الشريط السفلي داخل الفيديو المسجل
+      const barH = Math.max(28, Math.round(canvas.height / 17));
+      ctx.fillStyle = 'rgba(5, 7, 11, 0.76)';
+      ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
+
+      const footerFont = Math.max(12, Math.round(canvas.width / 44));
+      ctx.font = `bold ${footerFont}px system-ui, sans-serif`;
+      ctx.fillStyle = '#f5d36c';
+      ctx.textAlign = 'center';
+      ctx.fillText('من إعداد وتقديم: هاني جعره  |  773329391', canvas.width / 2, canvas.height - barH / 3);
+
+      if (isRecording) {
+        ctx.fillStyle = 'rgba(200, 29, 59, 0.88)';
+        ctx.fillRect(12, 12, 92, 26);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.fillText('● REC', 58, 29);
       }
-      requestAnimationFrame(detectObjects);
     }
 
-    // حلقة رسم الفيديو والمربعات على الشاشة باستمرار
-    function renderCanvas() {
-      if (video.readyState === 4) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        const lineWidth = Math.max(3, Math.round(canvas.width / 220));
-        const fontSize = Math.max(16, Math.round(canvas.width / 38));
-        ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
-
-        predictions.forEach(pred => {
-          const [x, y, width, height] = pred.bbox;
-          const isPerson = pred.class === 'person';
-
-          // أخضر للبشر، أحمر لغير البشر
-          const color = isPerson ? '#00e676' : '#ff1744';
-          const labelName = isPerson ? 'بشر' : (arabicLabels[pred.class] || pred.class);
-          const confidence = Math.round(pred.score * 100);
-          const text = `${labelName} ${confidence}%`;
-
-          // رسم المربع
-          ctx.strokeStyle = color;
-          ctx.lineWidth = lineWidth;
-          ctx.strokeRect(x, y, width, height);
-
-          // رسم خلفية النص فوق المربع
-          const textMetrics = ctx.measureText(text);
-          const textHeight = fontSize + 10;
-          const textWidth = textMetrics.width + 16;
-          const labelY = y > textHeight ? y - textHeight : y;
-
-          ctx.fillStyle = color;
-          ctx.fillRect(x, labelY, textWidth, textHeight);
-
-          // كتابة الاسم
-          ctx.fillStyle = isPerson ? '#000000' : '#ffffff';
-          ctx.fillText(text, x + 8, labelY + fontSize);
-        });
+    // مزامنة الرسم مع إطارات الكاميرا الفعلية لمنع التقطيع
+    function startSyncedRenderLoop(gen) {
+      if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+        const step = () => {
+          if (gen !== renderGeneration) return;
+          drawFrame();
+          video.requestVideoFrameCallback(step);
+        };
+        video.requestVideoFrameCallback(step);
+      } else {
+        const step = () => {
+          if (gen !== renderGeneration) return;
+          drawFrame();
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
       }
-      requestAnimationFrame(renderCanvas);
     }
 
-    // بدء تسجيل الفيديو من الكانفاس (شامل المربعات والأسماء)
+    function updateTimer() {
+      const secs = Math.floor((Date.now() - recordStartTime) / 1000);
+      const mins = String(Math.floor(secs / 60)).padStart(2, '0');
+      const rem = String(secs % 60).padStart(2, '0');
+      recTimerEl.textContent = `${mins}:${rem}`;
+    }
+
     function startRecording(isAuto = false) {
       if (isRecording) return;
       recordedChunks = [];
       downloadLink.style.display = 'none';
 
-      const canvasStream = canvas.captureStream(25);
+      const stream = canvas.captureStream(30);
+      // إعطاء الأولوية للتشفير الصلب H.264 / MP4 لمنع تقطيع الفيديو في الاستوديو
       const mimeTypes = [
-        'video/webm;codecs=vp9',
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=h264',
         'video/webm;codecs=vp8',
-        'video/webm',
-        'video/mp4'
+        'video/webm'
       ];
-      const selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+      const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
 
       try {
-        mediaRecorder = selectedMime
-          ? new MediaRecorder(canvasStream, { mimeType: selectedMime })
-          : new MediaRecorder(canvasStream);
+        const options = { videoBitsPerSecond: 3500000 };
+        if (mimeType) options.mimeType = mimeType;
+        mediaRecorder = new MediaRecorder(stream, options);
       } catch (e) {
-        alert('متصفحك لا يدعم تسجيل الفيديو المباشر.');
+        alert('المتصفح لا يدعم تسجيل الفيديو المباشر.');
         return;
       }
 
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          recordedChunks.push(event.data);
-        }
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
       };
 
       mediaRecorder.onstop = () => {
-        const blobType = selectedMime || 'video/webm';
-        const ext = blobType.includes('mp4') ? 'mp4' : 'webm';
-        const blob = new Blob(recordedChunks, { type: blobType });
+        clearInterval(timerInterval);
+        const type = mimeType || 'video/mp4';
+        const ext = type.includes('webm') ? 'webm' : 'mp4';
+        const blob = new Blob(recordedChunks, { type });
         const url = URL.createObjectURL(blob);
-        const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
 
         downloadLink.href = url;
-        downloadLink.download = `رصد_${timestamp}.${ext}`;
-        downloadLink.style.display = 'block';
-        downloadLink.click(); // محاولة الحفظ التلقائي
+        downloadLink.download = `Hani_Radar_${stamp}.${ext}`;
+        downloadLink.style.display = 'flex';
+        downloadLink.click();
       };
 
-      mediaRecorder.start();
+      mediaRecorder.start(1000);
       isRecording = true;
-      recordBtn.textContent = 'إيقاف وحفظ التسجيل';
+      recordStartTime = Date.now();
+      recTimerEl.textContent = '00:00';
+      timerInterval = setInterval(updateTimer, 1000);
+
+      recordBtn.textContent = '■ إيقاف وحفظ الفيديو';
       recordBtn.classList.add('active');
-      statusBadge.textContent = isAuto ? 'تسجيل تلقائي نشط...' : 'جاري التسجيل...';
+      statusBadge.textContent = isAuto ? 'تسجيل تلقائي نشط' : 'جاري التسجيل...';
       statusBadge.className = 'status-badge recording';
     }
 
@@ -441,22 +777,25 @@
       if (!isRecording || !mediaRecorder) return;
       mediaRecorder.stop();
       isRecording = false;
-      recordBtn.textContent = 'بدء تسجيل الفيديو';
+      recordBtn.textContent = '● بدء تسجيل الفيديو الانسيابي';
       recordBtn.classList.remove('active');
-      statusBadge.textContent = 'النظام جاهز ويراقب';
+      statusBadge.textContent = 'الرادار نشط وجاهز';
       statusBadge.className = 'status-badge ready';
     }
 
-    // أزرار التحكم
-    recordBtn.addEventListener('click', () => {
-      if (isRecording) stopRecording();
-      else startRecording(false);
-    });
+    recordBtn.addEventListener('click', () => isRecording ? stopRecording() : startRecording(false));
 
     autoRecordBtn.addEventListener('click', () => {
       autoRecordEnabled = !autoRecordEnabled;
-      autoRecordBtn.textContent = `التسجيل التلقائي عند الرصد: ${autoRecordEnabled ? 'مفعّل' : 'متوقف'}`;
+      autoRecordBtn.textContent = `التسجيل التلقائي: ${autoRecordEnabled ? 'مفعّل' : 'متوقف'}`;
       autoRecordBtn.classList.toggle('active', autoRecordEnabled);
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundAlertEnabled = !soundAlertEnabled;
+      soundBtn.textContent = `تنبيه صوتي: ${soundAlertEnabled ? 'مفعّل' : 'متوقف'}`;
+      soundBtn.classList.toggle('active', soundAlertEnabled);
+      if (soundAlertEnabled) playBeep();
     });
 
     switchCamBtn.addEventListener('click', async () => {
@@ -464,15 +803,18 @@
       await startCamera();
     });
 
-    // تهيئة التطبيق
     async function init() {
+      try {
+        await tf.setBackend('webgl');
+        await tf.ready();
+      } catch (e) {}
+
       await startCamera();
-      renderCanvas();
-      model = await cocoSsd.load();
-      statusBadge.textContent = 'النظام جاهز ويراقب';
+      model = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+      statusBadge.textContent = 'الرادار نشط وجاهز';
       statusBadge.className = 'status-badge ready';
       recordBtn.disabled = false;
-      detectObjects();
+      detectionLoop();
     }
 
     init();
