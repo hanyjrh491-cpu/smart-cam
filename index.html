@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نظام الرصد والتصنيف الذكي</title>
+  <!-- مكتبات الذكاء الاصطناعي TensorFlow.js و نموذج COCO-SSD -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0d1117;
+      color: #f0f6fc;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    header {
+      background: #161b22;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #30363d;
+    }
+    header h1 { font-size: 16px; font-weight: 700; color: #58a6ff; }
+    .status-badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: #21262d;
+      color: #ffa657;
+      font-weight: 600;
+    }
+    .status-badge.ready { background: rgba(0, 230, 118, 0.15); color: #00e676; }
+    .status-badge.recording { background: rgba(255, 23, 68, 0.2); color: #ff5252; animation: pulse 1.2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .viewer-container {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      margin: 10px auto;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #30363d;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 320px;
+    }
+    /* إبقاء عنصر الفيديو نشطاً في الخلفية لكي لا يتوقف فك التشفير على الجوال */
+    #webcam {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #outputCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .stats-bar {
+      display: flex;
+      justify-content: space-around;
+      max-width: 720px;
+      width: 95%;
+      margin: 4px auto;
+      background: #161b22;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #30363d;
+      font-size: 14px;
+    }
+    .stat-human { color: #00e676; font-weight: bold; }
+    .stat-other { color: #ff5252; font-weight: bold; }
+
+    .controls {
+      max-width: 720px;
+      width: 95%;
+      margin: 8px auto 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    button, .download-btn {
+      padding: 13px 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-record { background: #da3633; color: #fff; grid-column: span 2; font-size: 16px; }
+    .btn-record.active { background: #8957e5; }
+    .btn-auto { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .btn-auto.active { background: #1f6feb; color: #fff; border-color: #58a6ff; }
+    .btn-switch { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    .download-btn {
+      background: #238636;
+      color: #fff;
+      grid-column: span 2;
+      display: none;
+    }
+    #errorMsg {
+      color: #ff7b72;
+      text-align: center;
+      padding: 12px;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>رادار الكاميرا الذكي</h1>
+    <span id="statusBadge" class="status-badge">جاري تحميل الذكاء الاصطناعي...</span>
+  </header>
+
+  <div id="errorMsg"></div>
+
+  <div class="viewer-container">
+    <video id="webcam" autoplay playsinline muted></video>
+    <canvas id="outputCanvas"></canvas>
+  </div>
+
+  <div class="stats-bar">
+    <div>بشر (أخضر): <span id="humanCount" class="stat-human">0</span></div>
+    <div>أجسام أخرى (أحمر): <span id="otherCount" class="stat-other">0</span></div>
+  </div>
+
+  <div class="controls">
+    <button id="recordBtn" class="btn-record" disabled>بدء تسجيل الفيديو</button>
+    <button id="autoRecordBtn" class="btn-auto">التسجيل التلقائي عند الرصد: متوقف</button>
+    <button id="switchCamBtn" class="btn-switch">تبديل الكاميرا (خلفية/أمامية)</button>
+    <a id="downloadLink" class="download-btn" download="smart_cam_record.webm">تحميل الفيديو المسجل على الجوال</a>
+  </div>
+
+  <script>
+    const video = document.getElementById('webcam');
+    const canvas = document.getElementById('outputCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusBadge = document.getElementById('statusBadge');
+    const humanCountEl = document.getElementById('humanCount');
+    const otherCountEl = document.getElementById('otherCount');
+    const recordBtn = document.getElementById('recordBtn');
+    const autoRecordBtn = document.getElementById('autoRecordBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
+    const downloadLink = document.getElementById('downloadLink');
+    const errorMsg = document.getElementById('errorMsg');
+
+    let model = null;
+    let currentStream = null;
+    let useFrontCamera = false;
+    let predictions = [];
+    let isDetecting = false;
+
+    // متغيرات التسجيل
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let autoRecordEnabled = false;
+    let lastDetectionTime = 0;
+    const AUTO_STOP_DELAY = 5000; // إيقاف التسجيل التلقائي بعد 5 ثوانٍ من اختفاء الحركة
+
+    // قاموس ترجمة 80 صنفاً من نموذج COCO-SSD إلى العربية
+    const arabicLabels = {
+      person: 'بشر',
+      bicycle: 'دراجة هوائية',
+      car: 'سيارة',
+      motorcycle: 'دراجة نارية',
+      airplane: 'طائرة',
+      bus: 'حافلة / باص',
+      train: 'قطار',
+      truck: 'شاحنة',
+      boat: 'قارب',
+      'traffic light': 'إشارة مرور',
+      'fire hydrant': 'صنبور إطفاء',
+      'stop sign': 'لافتة توقف',
+      'parking meter': 'عداد مواقف',
+      bench: 'مقعد',
+      bird: 'طائر',
+      cat: 'قطة',
+      dog: 'كلب',
+      horse: 'حصان',
+      sheep: 'خروف',
+      cow: 'بقرة',
+      elephant: 'فيل',
+      bear: 'دب',
+      zebra: 'حمار وحشي',
+      giraffe: 'زرافة',
+      backpack: 'حقيبة ظهر',
+      umbrella: 'مظلة',
+      handbag: 'حقيبة يد',
+      tie: 'ربطة عنق',
+      suitcase: 'حقيبة سفر',
+      frisbee: 'طبق طائر',
+      skis: 'زلاجات',
+      snowboard: 'لوح تزلج',
+      'sports ball': 'كرة',
+      kite: 'طائرة ورقية',
+      'baseball bat': 'مضرب',
+      'baseball glove': 'قفاز',
+      skateboard: 'لوح تزلج',
+      surfboard: 'لوح ركوب أمواج',
+      'tennis racket': 'مضرب تنس',
+      bottle: 'زجاجة / قارورة',
+      'wine glass': 'كأس',
+      cup: 'كوب',
+      fork: 'شوكة',
+      knife: 'سكين',
+      spoon: 'ملعقة',
+      bowl: 'وعاء',
+      banana: 'موزة',
+      apple: 'تفاحة',
+      sandwich: 'ساندويتش',
+      orange: 'برتقالة',
+      broccoli: 'بروكلي',
+      carrot: 'جزر',
+      'hot dog': 'هوت دوج',
+      pizza: 'بيتزا',
+      donut: 'دونات',
+      cake: 'كيك',
+      chair: 'كرسي',
+      couch: 'أريكة / كنب',
+      'potted plant': 'نبتة',
+      bed: 'سرير',
+      'dining table': 'طاولة',
+      toilet: 'مرحاض',
+      tv: 'شاشة / تلفاز',
+      laptop: 'لابتوب',
+      mouse: 'فأرة حاسوب',
+      remote: 'ريموت تحكم',
+      keyboard: 'لوحة مفاتيح',
+      'cell phone': 'هاتف جوال',
+      microwave: 'ميكروويف',
+      oven: 'فرن',
+      toaster: 'محمصة',
+      sink: 'مغسلة',
+      refrigerator: 'ثلاجة',
+      book: 'كتاب',
+      clock: 'ساعة',
+      vase: 'مزهرية',
+      scissors: 'مقص',
+      'teddy bear': 'دمية',
+      'hair drier': 'مجفف شعر',
+      toothbrush: 'فرشاة أسنان'
+    };
+
+    // منع انطفاء شاشة الجوال أثناء المراقبة
+    async function keepScreenAwake() {
+      try {
+        if ('wakeLock' in navigator) {
+          await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {
+        console.log('WakeLock non-critical error:', e);
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') keepScreenAwake();
+    });
+
+    // تشغيل الكاميرا
+    async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
+      errorMsg.style.display = 'none';
+
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: useFrontCamera ? 'user' : 'environment',
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      };
+
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = currentStream;
+        await new Promise(resolve => {
+          video.onloadedmetadata = () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            resolve();
+          };
+        });
+        await video.play();
+        keepScreenAwake();
+      } catch (err) {
+        errorMsg.style.display = 'block';
+        errorMsg.textContent = 'تعذر فتح الكاميرا. تأكد من فتح الرابط عبر HTTPS ومنح صلاحية الكاميرا للمتصفح.';
+      }
+    }
+
+    // حلقة التحليل بالذكاء الاصطناعي
+    async function detectObjects() {
+      if (model && video.readyState === 4 && !isDetecting) {
+        isDetecting = true;
+        try {
+          const results = await model.detect(video);
+          predictions = results.filter(p => p.score >= 0.50);
+
+          let humans = 0;
+          let others = 0;
+          predictions.forEach(p => {
+            if (p.class === 'person') humans++;
+            else others++;
+          });
+
+          humanCountEl.textContent = humans;
+          otherCountEl.textContent = others;
+
+          // منطق التسجيل التلقائي عند رصد أي جسم أو بشر
+          if (autoRecordEnabled) {
+            if (predictions.length > 0) {
+              lastDetectionTime = Date.now();
+              if (!isRecording) startRecording(true);
+            } else if (isRecording && (Date.now() - lastDetectionTime > AUTO_STOP_DELAY)) {
+              stopRecording();
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        isDetecting = false;
+      }
+      requestAnimationFrame(detectObjects);
+    }
+
+    // حلقة رسم الفيديو والمربعات على الشاشة باستمرار
+    function renderCanvas() {
+      if (video.readyState === 4) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const lineWidth = Math.max(3, Math.round(canvas.width / 220));
+        const fontSize = Math.max(16, Math.round(canvas.width / 38));
+        ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+
+        predictions.forEach(pred => {
+          const [x, y, width, height] = pred.bbox;
+          const isPerson = pred.class === 'person';
+
+          // أخضر للبشر، أحمر لغير البشر
+          const color = isPerson ? '#00e676' : '#ff1744';
+          const labelName = isPerson ? 'بشر' : (arabicLabels[pred.class] || pred.class);
+          const confidence = Math.round(pred.score * 100);
+          const text = `${labelName} ${confidence}%`;
+
+          // رسم المربع
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.strokeRect(x, y, width, height);
+
+          // رسم خلفية النص فوق المربع
+          const textMetrics = ctx.measureText(text);
+          const textHeight = fontSize + 10;
+          const textWidth = textMetrics.width + 16;
+          const labelY = y > textHeight ? y - textHeight : y;
+
+          ctx.fillStyle = color;
+          ctx.fillRect(x, labelY, textWidth, textHeight);
+
+          // كتابة الاسم
+          ctx.fillStyle = isPerson ? '#000000' : '#ffffff';
+          ctx.fillText(text, x + 8, labelY + fontSize);
+        });
+      }
+      requestAnimationFrame(renderCanvas);
+    }
+
+    // بدء تسجيل الفيديو من الكانفاس (شامل المربعات والأسماء)
+    function startRecording(isAuto = false) {
+      if (isRecording) return;
+      recordedChunks = [];
+      downloadLink.style.display = 'none';
+
+      const canvasStream = canvas.captureStream(25);
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4'
+      ];
+      const selectedMime = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+
+      try {
+        mediaRecorder = selectedMime
+          ? new MediaRecorder(canvasStream, { mimeType: selectedMime })
+          : new MediaRecorder(canvasStream);
+      } catch (e) {
+        alert('متصفحك لا يدعم تسجيل الفيديو المباشر.');
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordedChunks.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const blobType = selectedMime || 'video/webm';
+        const ext = blobType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunks, { type: blobType });
+        const url = URL.createObjectURL(blob);
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+        downloadLink.href = url;
+        downloadLink.download = `رصد_${timestamp}.${ext}`;
+        downloadLink.style.display = 'block';
+        downloadLink.click(); // محاولة الحفظ التلقائي
+      };
+
+      mediaRecorder.start();
+      isRecording = true;
+      recordBtn.textContent = 'إيقاف وحفظ التسجيل';
+      recordBtn.classList.add('active');
+      statusBadge.textContent = isAuto ? 'تسجيل تلقائي نشط...' : 'جاري التسجيل...';
+      statusBadge.className = 'status-badge recording';
+    }
+
+    function stopRecording() {
+      if (!isRecording || !mediaRecorder) return;
+      mediaRecorder.stop();
+      isRecording = false;
+      recordBtn.textContent = 'بدء تسجيل الفيديو';
+      recordBtn.classList.remove('active');
+      statusBadge.textContent = 'النظام جاهز ويراقب';
+      statusBadge.className = 'status-badge ready';
+    }
+
+    // أزرار التحكم
+    recordBtn.addEventListener('click', () => {
+      if (isRecording) stopRecording();
+      else startRecording(false);
+    });
+
+    autoRecordBtn.addEventListener('click', () => {
+      autoRecordEnabled = !autoRecordEnabled;
+      autoRecordBtn.textContent = `التسجيل التلقائي عند الرصد: ${autoRecordEnabled ? 'مفعّل' : 'متوقف'}`;
+      autoRecordBtn.classList.toggle('active', autoRecordEnabled);
+    });
+
+    switchCamBtn.addEventListener('click', async () => {
+      useFrontCamera = !useFrontCamera;
+      await startCamera();
+    });
+
+    // تهيئة التطبيق
+    async function init() {
+      await startCamera();
+      renderCanvas();
+      model = await cocoSsd.load();
+      statusBadge.textContent = 'النظام جاهز ويراقب';
+      statusBadge.className = 'status-badge ready';
+      recordBtn.disabled = false;
+      detectObjects();
+    }
+
+    init();
+  </script>
+</body>
+</html>
