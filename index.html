@@ -3,20 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>نظام الرادار الذكي | هاني جعره</title>
+  <title>نظام الرقابة الصحية الذكي للمطاعم | هاني جعره</title>
+  <!-- مكتبات الذكاء الاصطناعي لرصد الأشخاص والتعرف على الوجوه -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
   <style>
     :root {
       --bg-main: #05070b;
       --bg-card: #0d121a;
+      --bg-input: #141b26;
       --gold: #d4af37;
       --gold-light: #f5d36c;
       --emerald: #00ff88;
       --crimson: #ff2a55;
       --border: rgba(212, 175, 55, 0.28);
       --text-main: #f4f6f9;
-      --text-muted: #8b949e;
+      --text-muted: #9aa4b2;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, system-ui, sans-serif; }
@@ -28,12 +31,12 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding-bottom: 26px;
+      padding-bottom: 28px;
     }
 
     header {
       width: 100%;
-      background: rgba(13, 18, 26, 0.94);
+      background: rgba(13, 18, 26, 0.95);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       padding: 12px 16px;
@@ -42,235 +45,181 @@
       align-items: center;
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
+    .brand { display: flex; align-items: center; gap: 8px; }
     .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 10px var(--gold);
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--gold); box-shadow: 0 0 10px var(--gold);
     }
-
     header h1 {
-      font-size: 16px;
-      font-weight: 800;
+      font-size: 15px; font-weight: 800;
       background: linear-gradient(90deg, var(--gold-light), var(--gold));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
 
     .status-badge {
-      font-size: 11px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(212, 175, 55, 0.12);
-      color: var(--gold-light);
-      border: 1px solid var(--border);
-      font-weight: 700;
+      font-size: 11px; padding: 5px 11px; border-radius: 999px;
+      background: rgba(212, 175, 55, 0.12); color: var(--gold-light);
+      border: 1px solid var(--border); font-weight: 700;
     }
+    .status-badge.ready { background: rgba(0, 255, 136, 0.12); color: var(--emerald); border-color: rgba(0, 255, 136, 0.35); }
+    .status-badge.alert { background: rgba(255, 42, 85, 0.25); color: #ff6b8b; border-color: var(--crimson); animation: pulse 0.9s infinite; }
 
-    .status-badge.ready {
-      background: rgba(0, 255, 136, 0.12);
-      color: var(--emerald);
-      border-color: rgba(0, 255, 136, 0.35);
-    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
-    .status-badge.recording {
-      background: rgba(255, 42, 85, 0.22);
-      color: #ff6b8b;
-      border-color: rgba(255, 42, 85, 0.55);
-      animation: pulse 1s infinite;
-    }
+    .container { width: 95%; max-width: 760px; }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.45; }
-    }
-
+    /* شاشة العرض */
     .viewer-wrapper {
-      width: 95%;
-      max-width: 720px;
-      margin-top: 12px;
-      border-radius: 16px;
-      padding: 3px;
+      margin-top: 12px; border-radius: 16px; padding: 3px;
       background: linear-gradient(135deg, var(--gold), rgba(212, 175, 55, 0.15), var(--gold));
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
     }
-
     .viewer-container {
-      position: relative;
-      width: 100%;
-      background: #000;
-      border-radius: 14px;
-      overflow: hidden;
-      min-height: 260px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      position: relative; width: 100%; background: #000;
+      border-radius: 14px; overflow: hidden; min-height: 250px;
+      display: flex; justify-content: center; align-items: center;
     }
-
-    #webcam {
-      position: fixed;
-      width: 1px;
-      height: 1px;
-      opacity: 0;
-      pointer-events: none;
+    #webcam, #ipStreamImg {
+      position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none;
     }
+    #outputCanvas { width: 100%; height: auto; display: block; }
 
-    #outputCanvas {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
+    /* شريط الإحصائيات */
     .stats-grid {
-      width: 95%;
-      max-width: 720px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 7px;
-      margin-top: 10px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 10px;
     }
-
     .stat-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 9px 6px;
-      text-align: center;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 6px; text-align: center;
     }
-
-    .stat-label {
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-bottom: 3px;
-    }
-
-    .stat-val {
-      font-size: 16px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .val-human { color: var(--emerald); }
-    .val-other { color: var(--crimson); }
-    .val-timer { color: var(--gold-light); }
+    .stat-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; }
+    .stat-val { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .val-ok { color: var(--emerald); }
+    .val-err { color: var(--crimson); }
+    .val-gold { color: var(--gold-light); }
     .val-fps { color: #58a6ff; }
 
-    .controls {
-      width: 95%;
-      max-width: 720px;
-      margin-top: 10px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 9px;
+    /* أزرار التحكم والقواعد الصحية */
+    .rules-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px;
     }
-
-    button, .download-btn {
-      padding: 13px 10px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-main);
-      text-align: center;
-      text-decoration: none;
-      transition: transform 0.15s ease, background 0.15s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+    .rule-chip {
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-muted); padding: 10px 6px; border-radius: 10px;
+      font-size: 12px; font-weight: 700; cursor: pointer; text-align: center;
+      transition: all 0.15s;
     }
-
-    button:active { transform: scale(0.97); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    .btn-record {
-      grid-column: span 2;
-      background: linear-gradient(135deg, #c81d3b, #8f1127);
-      border: 1px solid rgba(255, 107, 139, 0.45);
-      color: #fff;
-      font-size: 15px;
-      padding: 15px;
-      box-shadow: 0 6px 20px rgba(200, 29, 59, 0.35);
-    }
-
-    .btn-record.active {
-      background: linear-gradient(135deg, #6d28d9, #4c1d95);
-      border-color: #a78bfa;
-      box-shadow: 0 6px 20px rgba(109, 40, 217, 0.4);
-    }
-
-    .btn-toggle.active {
-      background: rgba(212, 175, 55, 0.18);
-      border-color: var(--gold);
-      color: var(--gold-light);
-    }
-
-    .download-btn {
-      grid-column: span 2;
-      background: linear-gradient(135deg, #059669, #047857);
+    .rule-chip.active {
+      background: rgba(0, 255, 136, 0.14);
       border-color: var(--emerald);
-      color: #fff;
-      font-size: 14px;
-      display: none;
+      color: var(--emerald);
     }
+
+    .controls {
+      margin-top: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    button, .btn-link {
+      padding: 12px 10px; border-radius: 11px; font-size: 13px; font-weight: 700;
+      cursor: pointer; border: 1px solid var(--border); background: var(--bg-card);
+      color: var(--text-main); text-align: center; text-decoration: none;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-primary {
+      grid-column: span 2;
+      background: linear-gradient(135deg, #b8860b, #8b6508);
+      border-color: var(--gold-light); color: #fff; font-size: 14px;
+    }
+    .btn-record {
+      background: linear-gradient(135deg, #c81d3b, #8f1127);
+      border-color: rgba(255, 107, 139, 0.45); color: #fff;
+    }
+    .btn-record.active { background: #6d28d9; border-color: #a78bfa; }
+
+    /* البطاقات القابلة للطي (كاميرات المطعم + سجل الموظفين + الإرسال التلقائي) */
+    details.panel {
+      margin-top: 10px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 13px; overflow: hidden;
+    }
+    details.panel summary {
+      padding: 13px 15px; font-size: 13px; font-weight: 800; color: var(--gold-light);
+      cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.panel summary::-webkit-details-marker { display: none; }
+    .panel-body { padding: 0 14px 14px; border-top: 1px solid rgba(255,255,255,0.06); }
+
+    .field-group { margin-top: 10px; }
+    .field-group label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px; }
+    input[type="text"], input[type="tel"], select {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      background: var(--bg-input); border: 1px solid rgba(255,255,255,0.12);
+      color: #fff; font-size: 13px; outline: none;
+    }
+    input:focus { border-color: var(--gold); }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+    /* قائمة الموظفين المسجلين */
+    .staff-list {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+    }
+    .staff-badge {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px 4px 6px;
+      display: flex; align-items: center; gap: 7px; font-size: 12px;
+    }
+    .staff-badge img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+    .staff-del { color: var(--crimson); cursor: pointer; font-weight: bold; padding: 0 4px; }
+
+    /* سجل المخالفات المصورة */
+    .violations-section { margin-top: 14px; }
+    .sec-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 13px; font-weight: 800; color: var(--gold-light);
+    }
+    .violations-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px;
+    }
+    .v-card {
+      background: var(--bg-card); border: 1px solid rgba(255, 42, 85, 0.45);
+      border-radius: 12px; overflow: hidden;
+    }
+    .v-card img { width: 100%; height: 150px; object-fit: cover; display: block; }
+    .v-info { padding: 9px; font-size: 12px; }
+    .v-emp { font-weight: 800; color: var(--emerald); margin-bottom: 3px; }
+    .v-reason { color: #ff7b93; font-weight: 700; margin-bottom: 4px; }
+    .v-time { font-size: 10px; color: var(--text-muted); margin-bottom: 8px; }
+    .v-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .v-btn {
+      padding: 7px; border-radius: 8px; font-size: 11px; font-weight: 700;
+      text-align: center; text-decoration: none; cursor: pointer; border: none;
+    }
+    .v-wa { background: #128c7e; color: #fff; }
+    .v-dl { background: #1f2937; color: #fff; }
 
     #errorMsg {
-      width: 95%;
-      max-width: 720px;
-      background: rgba(255, 42, 85, 0.15);
-      border: 1px solid var(--crimson);
-      color: #ff8fa3;
-      padding: 10px 14px;
-      border-radius: 10px;
-      margin-top: 10px;
-      font-size: 13px;
-      text-align: center;
-      display: none;
+      background: rgba(255, 42, 85, 0.15); border: 1px solid var(--crimson);
+      color: #ff8fa3; padding: 10px; border-radius: 10px; margin-top: 10px;
+      font-size: 12px; text-align: center; display: none;
     }
 
     footer {
-      width: 95%;
-      max-width: 720px;
-      margin-top: 18px;
-      background: linear-gradient(145deg, #111722, #090c12);
-      border: 1px solid var(--gold);
-      border-radius: 14px;
-      padding: 15px 16px;
-      text-align: center;
+      margin-top: 20px; background: linear-gradient(145deg, #111722, #090c12);
+      border: 1px solid var(--gold); border-radius: 14px;
+      padding: 15px 16px; text-align: center;
       box-shadow: 0 8px 25px rgba(212, 175, 55, 0.14);
     }
-
     footer .credit-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--gold-light);
-      margin-bottom: 8px;
+      font-size: 15px; font-weight: 800; color: var(--gold-light); margin-bottom: 8px;
     }
-
     footer .credit-phone {
-      display: inline-block;
-      direction: ltr;
-      font-size: 17px;
-      font-weight: 800;
-      color: var(--emerald);
-      background: rgba(0, 255, 136, 0.09);
-      border: 1px solid rgba(0, 255, 136, 0.35);
-      padding: 6px 20px;
-      border-radius: 999px;
-      text-decoration: none;
-      letter-spacing: 1.2px;
+      display: inline-block; direction: ltr; font-size: 17px; font-weight: 800;
+      color: var(--emerald); background: rgba(0, 255, 136, 0.09);
+      border: 1px solid rgba(0, 255, 136, 0.35); padding: 6px 22px;
+      border-radius: 999px; text-decoration: none; letter-spacing: 1.2px;
     }
   </style>
 </head>
@@ -279,192 +228,408 @@
   <header>
     <div class="brand">
       <span class="brand-dot"></span>
-      <h1>رادار الرصد الذكي TURBO</h1>
+      <h1>رقابة جودة المطعم الذكية</h1>
     </div>
-    <span id="statusBadge" class="status-badge">جاري تشغيل المحرك...</span>
+    <span id="statusBadge" class="status-badge">جاري تشغيل النظام...</span>
   </header>
 
-  <div id="errorMsg"></div>
+  <div class="container">
+    <div id="errorMsg"></div>
 
-  <div class="viewer-wrapper">
-    <div class="viewer-container">
-      <video id="webcam" autoplay playsinline muted></video>
-      <canvas id="outputCanvas"></canvas>
+    <!-- شاشة البث الحي -->
+    <div class="viewer-wrapper">
+      <div class="viewer-container">
+        <video id="webcam" autoplay playsinline muted crossorigin="anonymous"></video>
+        <img id="ipStreamImg" crossorigin="anonymous" alt="" />
+        <canvas id="outputCanvas"></canvas>
+      </div>
     </div>
+
+    <!-- الإحصائيات الفورية -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">موظفون ملتزمون</div>
+        <div id="okCount" class="stat-val val-ok">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">مخالفات مرصودة</div>
+        <div id="violationCount" class="stat-val val-err">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">سرعة الإطارات</div>
+        <div id="fpsCounter" class="stat-val val-fps">30</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">الصور الملتقطة</div>
+        <div id="snapCount" class="stat-val val-gold">0</div>
+      </div>
+    </div>
+
+    <!-- اختيار شروط الزي الصحي المطلوب فحصها -->
+    <div class="rules-bar">
+      <div id="ruleCap" class="rule-chip active" data-rule="cap">✔ فحص طاقية الشعر</div>
+      <div id="ruleMask" class="rule-chip active" data-rule="mask">✔ فحص الكمامة</div>
+      <div id="ruleGloves" class="rule-chip active" data-rule="gloves">✔ فحص القفازات</div>
+    </div>
+
+    <!-- أزرار التشغيل السريع -->
+    <div class="controls">
+      <button id="autoSnapBtn" class="btn-primary">📸 الالتقاط التلقائي للمخالفات: مفعّل</button>
+      <button id="recordBtn" class="btn-record">● تسجيل فيديو</button>
+      <button id="switchCamBtn">🔄 تبديل الكاميرا</button>
+    </div>
+
+    <!-- 1. ربط كاميرات المطعم ونموذج التدريب -->
+    <details class="panel">
+      <summary>📹 ربط كاميرات المطعم أو نموذج الذكاء الاصطناعي المخصص <span>▼</span></summary>
+      <div class="panel-body">
+        <div class="field-group">
+          <label>مصدر البث (كاميرا الجوال أو رابط كاميرا المطعم الشبكية IP/MJPEG/HLS):</label>
+          <input type="text" id="camUrlInput" placeholder="اتركه فارغاً لكاميرا الجوال، أو ضع رابط الكاميرا مثل: http://192.168.1.50:8080/video" />
+          <div class="row-2">
+            <button id="connectIpBtn" type="button">ربط كاميرا المطعم</button>
+            <button id="usePhoneCamBtn" type="button">استخدام كاميرا الجوال</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label>رابط نموذج Teachable Machine (اختياري لرفع دقة الطاقية والكمامة والقفازات لـ 99%):</label>
+          <input type="text" id="tmModelInput" placeholder="https://teachablemachine.withgoogle.com/models/XXXX/" />
+          <button id="loadTmBtn" type="button" style="width:100%; margin-top:6px;">تفعيل النموذج المخصص</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- 2. تسجيل وجوه الموظفين للتعرف التلقائي -->
+    <details class="panel" open>
+      <summary>👤 تسجيل وجوه الموظفين (للتعرف على اسم الموظف تلقائياً) <span>▼</span></summary>
+      <div class="panel-body">
+        <div class="field-group">
+          <label>اسم الموظف:</label>
+          <input type="text" id="empNameInput" placeholder="اكتب اسم الموظف (مثلاً: عمار، عصام، أحمد...)" />
+        </div>
+        <div class="row-2">
+          <button id="captureFaceBtn" type="button">📷 التقاط وجهه من الكاميرا</button>
+          <button id="uploadFaceBtn" type="button">🖼 اختيار صورة من الاستوديو</button>
+          <input type="file" id="faceFileInput" accept="image/*" style="display:none" />
+        </div>
+        <div id="faceStatusMsg" style="font-size:11px; color:var(--gold-light); margin-top:6px;"></div>
+        <div id="staffList" class="staff-list"></div>
+      </div>
+    </details>
+
+    <!-- 3. إعدادات الإرسال التلقائي للرقم -->
+    <details class="panel">
+      <summary>📲 إعدادات الإرسال التلقائي لرقم الهاتف (967773329391) <span>▼</span></summary>
+      <div class="panel-body">
+        <div class="field-group">
+          <label>رقم الهاتف المستلم للمخالفات (بصيغة دولية بدون +):</label>
+          <input type="tel" id="targetPhoneInput" value="967773329391" />
+        </div>
+        <div class="field-group">
+          <label>طريقة الإرسال التلقائي:</label>
+          <select id="sendModeSelect">
+            <option value="auto_download_wa">حفظ تلقائي + زر إرسال فوري عبر واتساب</option>
+            <option value="ultramsg">إرسال صامت وتلقائي 100% عبر واتساب (Ultramsg API)</option>
+            <option value="telegram">إرسال صامت وتلقائي 100% عبر تيليجرام (Bot API)</option>
+          </select>
+        </div>
+        <div id="apiFieldsBox" style="display:none;">
+          <div class="field-group">
+            <label id="apiTokenLabel">رمز التوكن (Token):</label>
+            <input type="text" id="apiTokenInput" placeholder="أدخل Token الخاص بالبوت أو Ultramsg" />
+          </div>
+          <div class="field-group">
+            <label id="apiIdLabel">معرّف المحادثة / Instance ID:</label>
+            <input type="text" id="apiChatIdInput" placeholder="أدخل Chat ID أو Instance ID" />
+          </div>
+        </div>
+        <button id="saveSettingsBtn" type="button" style="width:100%; margin-top:8px;">💾 حفظ الإعدادات</button>
+      </div>
+    </details>
+
+    <!-- سجل المخالفات المصورة -->
+    <div class="violations-section">
+      <div class="sec-header">
+        <span>🚨 سجل المخالفات الملتقطة تلقائياً</span>
+        <button id="clearLogBtn" style="padding:5px 10px; font-size:11px;">مسح السجل</button>
+      </div>
+      <div id="violationsGrid" class="violations-grid"></div>
+    </div>
+
+    <footer>
+      <div class="credit-title">من إعداد وتقديم: هاني جعره</div>
+      <a href="tel:773329391" class="credit-phone">📞 773329391</a>
+    </footer>
   </div>
-
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-label">بشر (أخضر)</div>
-      <div id="humanCount" class="stat-val val-human">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">أجسام (أحمر)</div>
-      <div id="otherCount" class="stat-val val-other">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">السرعة</div>
-      <div id="fpsCounter" class="stat-val val-fps">30</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">التسجيل</div>
-      <div id="recTimer" class="stat-val val-timer">00:00</div>
-    </div>
-  </div>
-
-  <div class="controls">
-    <button id="recordBtn" class="btn-record" disabled>● بدء تسجيل الفيديو الانسيابي</button>
-    <button id="autoRecordBtn" class="btn-toggle">التسجيل التلقائي: متوقف</button>
-    <button id="soundBtn" class="btn-toggle">تنبيه صوتي: متوقف</button>
-    <button id="torchBtn" class="btn-toggle">الفلاش / الكشاف: متوقف</button>
-    <button id="switchCamBtn">تبديل الكاميرا</button>
-    <a id="downloadLink" class="download-btn">⬇ حفظ الفيديو على الجوال</a>
-  </div>
-
-  <footer>
-    <div class="credit-title">من إعداد وتقديم: هاني جعره</div>
-    <a href="tel:773329391" class="credit-phone">📞 773329391</a>
-  </footer>
 
   <script>
     const video = document.getElementById('webcam');
+    const ipStreamImg = document.getElementById('ipStreamImg');
     const canvas = document.getElementById('outputCanvas');
     const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
 
-    // كانفاس مصغّر في الخلفية لتسريع الذكاء الاصطناعي ومنع تقطيع الفيديو نهائياً
+    // كانفاس مصغّر لتحليل سريع يمنع تقطيع الفيديو
     const aiCanvas = document.createElement('canvas');
-    const aiCtx = aiCanvas.getContext('2d', { alpha: false });
+    const aiCtx = aiCanvas.getContext('2d', { willReadFrequently: true });
 
     const statusBadge = document.getElementById('statusBadge');
-    const humanCountEl = document.getElementById('humanCount');
-    const otherCountEl = document.getElementById('otherCount');
+    const okCountEl = document.getElementById('okCount');
+    const violationCountEl = document.getElementById('violationCount');
     const fpsCounterEl = document.getElementById('fpsCounter');
-    const recTimerEl = document.getElementById('recTimer');
-    const recordBtn = document.getElementById('recordBtn');
-    const autoRecordBtn = document.getElementById('autoRecordBtn');
-    const soundBtn = document.getElementById('soundBtn');
-    const torchBtn = document.getElementById('torchBtn');
-    const switchCamBtn = document.getElementById('switchCamBtn');
-    const downloadLink = document.getElementById('downloadLink');
+    const snapCountEl = document.getElementById('snapCount');
+    const violationsGrid = document.getElementById('violationsGrid');
     const errorMsg = document.getElementById('errorMsg');
 
-    let model = null;
+    let cocoModel = null;
+    let tmModel = null;
+    let faceModelsLoaded = false;
     let currentStream = null;
     let useFrontCamera = false;
-    let trackedObjects = [];
+    let useIpCamera = false;
     let renderGeneration = 0;
 
-    // متغيرات التسجيل والأداء
-    let mediaRecorder = null;
-    let recordedChunks = [];
-    let isRecording = false;
-    let autoRecordEnabled = false;
-    let soundAlertEnabled = false;
-    let torchEnabled = false;
-    let lastDetectionTime = 0;
-    let lastBeepTime = 0;
-    let recordStartTime = 0;
-    let timerInterval = null;
-    const AUTO_STOP_DELAY = 5000;
+    let trackedStaff = [];
+    let autoSnapEnabled = true;
+    let totalSnapshots = 0;
 
-    // حساب FPS الفعلي
-    let frameCount = 0;
-    let lastFpsUpdate = performance.now();
+    // قواعد الفحص النشطة
+    const activeRules = { cap: true, mask: true, gloves: true };
 
-    const ignoredFalseClasses = new Set(['refrigerator', 'bed', 'toilet', 'couch', 'dining table', 'sink']);
+    // سجل الموظفين (الاسم + بصمة الوجه 128D)
+    let registeredStaff = [];
+    let lastViolationCooldown = {}; // منع تكرار التصوير لنفس الموظف خلال 15 ثانية
 
-    const arabicLabels = {
-      person: 'بشر',
-      bicycle: 'دراجة هوائية',
-      car: 'سيارة',
-      motorcycle: 'دراجة نارية',
-      airplane: 'طائرة',
-      bus: 'حافلة / باص',
-      train: 'قطار',
-      truck: 'شاحنة',
-      boat: 'قارب',
-      'traffic light': 'إشارة مرور',
-      bench: 'مقعد',
-      bird: 'طائر',
-      cat: 'قطة',
-      dog: 'كلب',
-      horse: 'حصان',
-      sheep: 'خروف',
-      cow: 'بقرة',
-      backpack: 'حقيبة ظهر',
-      umbrella: 'مظلة',
-      handbag: 'حقيبة يد',
-      suitcase: 'حقيبة سفر',
-      'sports ball': 'كرة',
-      bottle: 'قارورة',
-      cup: 'كوب',
-      chair: 'كرسي',
-      'potted plant': 'نبتة',
-      tv: 'شاشة',
-      laptop: 'لابتوب',
-      'cell phone': 'جوال',
-      book: 'كتاب',
-      clock: 'ساعة'
+    // إعدادات الإرسال
+    let alertConfig = {
+      phone: localStorage.getItem('rest_phone') || '967773329391',
+      mode: localStorage.getItem('rest_send_mode') || 'auto_download_wa',
+      token: localStorage.getItem('rest_api_token') || '',
+      chatId: localStorage.getItem('rest_api_chatid') || ''
     };
 
+    document.getElementById('targetPhoneInput').value = alertConfig.phone;
+    document.getElementById('sendModeSelect').value = alertConfig.mode;
+    document.getElementById('apiTokenInput').value = alertConfig.token;
+    document.getElementById('apiChatIdInput').value = alertConfig.chatId;
+    toggleApiFields();
+
+    function toggleApiFields() {
+      const mode = document.getElementById('sendModeSelect').value;
+      const box = document.getElementById('apiFieldsBox');
+      box.style.display = mode === 'auto_download_wa' ? 'none' : 'block';
+    }
+    document.getElementById('sendModeSelect').addEventListener('change', toggleApiFields);
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      alertConfig.phone = document.getElementById('targetPhoneInput').value.trim() || '967773329391';
+      alertConfig.mode = document.getElementById('sendModeSelect').value;
+      alertConfig.token = document.getElementById('apiTokenInput').value.trim();
+      alertConfig.chatId = document.getElementById('apiChatIdInput').value.trim();
+
+      localStorage.setItem('rest_phone', alertConfig.phone);
+      localStorage.setItem('rest_send_mode', alertConfig.mode);
+      localStorage.setItem('rest_api_token', alertConfig.token);
+      localStorage.setItem('rest_api_chatid', alertConfig.chatId);
+      alert('تم حفظ إعدادات الإرسال بنجاح.');
+    });
+
+    // تفعيل/إيقاف شروط الزي الصحي
+    document.querySelectorAll('.rule-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const rule = chip.dataset.rule;
+        activeRules[rule] = !activeRules[rule];
+        chip.classList.toggle('active', activeRules[rule]);
+        const labels = { cap: 'طاقية الشعر', mask: 'الكمامة', gloves: 'القفازات' };
+        chip.textContent = `${activeRules[rule] ? '✔' : '✖'} فحص ${labels[rule]}`;
+      });
+    });
+
+    document.getElementById('autoSnapBtn').addEventListener('click', (e) => {
+      autoSnapEnabled = !autoSnapEnabled;
+      e.target.textContent = `📸 الالتقاط التلقائي للمخالفات: ${autoSnapEnabled ? 'مفعّل' : 'متوقف'}`;
+    });
+
+    // منع انطفاء شاشة الجوال
     async function keepScreenAwake() {
-      try {
-        if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
-      } catch (e) {}
+      try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') keepScreenAwake();
     });
 
-    function playBeep() {
-      if (!soundAlertEnabled) return;
-      const now = Date.now();
-      if (now - lastBeepTime < 2500) return;
-      lastBeepTime = now;
+    // تحميل نماذج التعرف على الوجوه في الخلفية بدون تأخير الكاميرا
+    async function loadFaceModels() {
+      const statusEl = document.getElementById('faceStatusMsg');
+      statusEl.textContent = 'جاري تجهيز محرك التعرف على وجوه الموظفين...';
       try {
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.18);
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        faceModelsLoaded = true;
+        loadSavedStaff();
+        statusEl.textContent = 'محرك التعرف على الوجوه جاهز ✔';
+      } catch (e) {
+        statusEl.textContent = 'تعذر تحميل محرك الوجوه (تأكد من الاتصال بالإنترنت).';
+      }
+    }
+
+    function loadSavedStaff() {
+      try {
+        const raw = JSON.parse(localStorage.getItem('rest_staff_faces') || '[]');
+        registeredStaff = raw.map(item => ({
+          name: item.name,
+          thumb: item.thumb,
+          descriptor: new Float32Array(item.descriptor)
+        }));
+        renderStaffList();
       } catch (e) {}
     }
 
-    async function startCamera() {
-      renderGeneration++;
-      if (currentStream) {
-        currentStream.getTracks().forEach(track => track.stop());
+    function saveStaffToStorage() {
+      const serializable = registeredStaff.map(s => ({
+        name: s.name,
+        thumb: s.thumb,
+        descriptor: Array.from(s.descriptor)
+      }));
+      localStorage.setItem('rest_staff_faces', JSON.stringify(serializable));
+      renderStaffList();
+    }
+
+    function renderStaffList() {
+      const list = document.getElementById('staffList');
+      list.innerHTML = '';
+      registeredStaff.forEach((emp, idx) => {
+        const div = document.createElement('div');
+        div.className = 'staff-badge';
+        div.innerHTML = `<img src="${emp.thumb}" alt="" /><span>${emp.name}</span><span class="staff-del" data-idx="${idx}">✕</span>`;
+        list.appendChild(div);
+      });
+      list.querySelectorAll('.staff-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          registeredStaff.splice(Number(btn.dataset.idx), 1);
+          saveStaffToStorage();
+        });
+      });
+    }
+
+    // استخراج بصمة الوجه وحفظ الموظف
+    async function registerEmployeeFromSource(sourceEl, name) {
+      const statusEl = document.getElementById('faceStatusMsg');
+      if (!faceModelsLoaded) {
+        alert('انتظر ثواني حتى يكتمل تحميل محرك التعرف على الوجوه.');
+        return;
       }
-      torchEnabled = false;
-      torchBtn.classList.remove('active');
-      torchBtn.textContent = 'الفلاش / الكشاف: متوقف';
+      if (!name) {
+        alert('اكتب اسم الموظف أولاً قبل التقاط أو اختيار صورته.');
+        return;
+      }
+      statusEl.textContent = `جاري تحليل وجه (${name})...`;
+      const detection = await faceapi
+        .detectSingleFace(sourceEl, new faceapi.TinyFaceDetectorOptions())
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!detection) {
+        statusEl.textContent = 'لم يتم العثور على وجه واضح! قرّب الوجه للإضاءة وحاول مجدداً.';
+        return;
+      }
+
+      // حفظ صورة مصغرة للموظف
+      const thumbCanvas = document.createElement('canvas');
+      thumbCanvas.width = 80; thumbCanvas.height = 80;
+      thumbCanvas.getContext('2d').drawImage(sourceEl, 0, 0, 80, 80);
+
+      registeredStaff.push({
+        name,
+        thumb: thumbCanvas.toDataURL('image/jpeg', 0.7),
+        descriptor: detection.descriptor
+      });
+      saveStaffToStorage();
+      document.getElementById('empNameInput').value = '';
+      statusEl.textContent = `تم تسجيل الموظف (${name}) بنجاح ✔`;
+    }
+
+    document.getElementById('captureFaceBtn').addEventListener('click', () => {
+      const name = document.getElementById('empNameInput').value.trim();
+      registerEmployeeFromSource(canvas, name);
+    });
+
+    document.getElementById('uploadFaceBtn').addEventListener('click', () => {
+      const name = document.getElementById('empNameInput').value.trim();
+      if (!name) { alert('اكتب اسم الموظف أولاً.'); return; }
+      document.getElementById('faceFileInput').click();
+    });
+
+    document.getElementById('faceFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const name = document.getElementById('empNameInput').value.trim();
+      const img = new Image();
+      img.onload = () => registerEmployeeFromSource(img, name);
+      img.src = URL.createObjectURL(file);
+    });
+
+    // التعرف على هوية الموظف من إطار الفيديو
+    async function identifyEmployee(bbox) {
+      if (!faceModelsLoaded || registeredStaff.length === 0) return 'موظف غير مسجل';
+      try {
+        const cropCanvas = document.createElement('canvas');
+        const [x, y, w, h] = bbox;
+        cropCanvas.width = Math.max(120, Math.round(w));
+        cropCanvas.height = Math.max(120, Math.round(h * 0.6)); // التركيز على النصف العلوي (الوجه)
+        cropCanvas.getContext('2d').drawImage(
+          canvas,
+          Math.max(0, x), Math.max(0, y), w, h * 0.6,
+          0, 0, cropCanvas.width, cropCanvas.height
+        );
+
+        const det = await faceapi
+          .detectSingleFace(cropCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+
+        if (!det) return 'موظف (الوجه غير مواجه للكاميرا)';
+
+        let bestName = 'موظف غير مسجل';
+        let bestDist = 0.56;
+        registeredStaff.forEach(emp => {
+          const dist = faceapi.euclideanDistance(det.descriptor, emp.descriptor);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestName = emp.name;
+          }
+        });
+        return bestName;
+      } catch (e) {
+        return 'موظف غير مسجل';
+      }
+    }
+
+    // تشغيل كاميرا الجوال
+    async function startPhoneCamera() {
+      renderGeneration++;
+      useIpCamera = false;
+      if (currentStream) currentStream.getTracks().forEach(t => t.stop());
       errorMsg.style.display = 'none';
 
-      const constraints = {
-        audio: false,
-        video: {
-          facingMode: useFrontCamera ? 'user' : 'environment',
-          width: { ideal: 854 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 30, max: 30 }
-        }
-      };
-
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: useFrontCamera ? 'user' : 'environment',
+            width: { ideal: 854 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30, max: 30 }
+          }
+        });
         video.srcObject = currentStream;
         await new Promise(resolve => {
           video.onloadedmetadata = () => {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
-
-            // ضبط الكانفاس المصغر للتحليل السريع (عرض 320 بكسل فقط)
             aiCanvas.width = 320;
             aiCanvas.height = Math.max(180, Math.round((video.videoHeight / video.videoWidth) * 320));
             resolve();
@@ -472,228 +637,365 @@
         });
         await video.play();
         keepScreenAwake();
-        startSyncedRenderLoop(renderGeneration);
+        startRenderLoop(renderGeneration);
       } catch (err) {
         errorMsg.style.display = 'block';
         errorMsg.textContent = 'تعذر فتح الكاميرا. تأكد من فتح الرابط عبر HTTPS ومنح صلاحية الكاميرا.';
       }
     }
 
-    torchBtn.addEventListener('click', async () => {
-      if (!currentStream) return;
-      const track = currentStream.getVideoTracks()[0];
+    // ربط كاميرا المطعم عبر رابط البث
+    document.getElementById('connectIpBtn').addEventListener('click', () => {
+      const url = document.getElementById('camUrlInput').value.trim();
+      if (!url) { alert('أدخل رابط كاميرا المطعم أولاً.'); return; }
+      renderGeneration++;
+      if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+      useIpCamera = true;
+      errorMsg.style.display = 'none';
+
+      ipStreamImg.onload = () => {
+        canvas.width = ipStreamImg.naturalWidth || 854;
+        canvas.height = ipStreamImg.naturalHeight || 480;
+        aiCanvas.width = 320;
+        aiCanvas.height = 180;
+        startRenderLoop(renderGeneration);
+      };
+      ipStreamImg.onerror = () => {
+        errorMsg.style.display = 'block';
+        errorMsg.textContent = 'تعذر الاتصال برابط كاميرا المطعم. تأكد أن الجوال متصل بنفس شبكة الواي فاي وأن الرابط يبث بصيغة HTTP/MJPEG.';
+      };
+      ipStreamImg.src = url;
+    });
+
+    document.getElementById('usePhoneCamBtn').addEventListener('click', startPhoneCamera);
+    document.getElementById('switchCamBtn').addEventListener('click', () => {
+      useFrontCamera = !useFrontCamera;
+      startPhoneCamera();
+    });
+
+    // تحميل نموذج Teachable Machine مخصص للمطعم
+    document.getElementById('loadTmBtn').addEventListener('click', async () => {
+      let url = document.getElementById('tmModelInput').value.trim();
+      if (!url) return;
+      if (!url.endsWith('/')) url += '/';
       try {
-        const capabilities = track.getCapabilities ? track.getCapabilities() : {};
-        if (!capabilities.torch) {
-          alert('الكاميرا الحالية لا تدعم تشغيل الفلاش.');
-          return;
+        if (!window.tmImage) {
+          await new Promise((res, rej) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js';
+            s.onload = res; s.onerror = rej;
+            document.head.appendChild(s);
+          });
         }
-        torchEnabled = !torchEnabled;
-        await track.applyConstraints({ advanced: [{ torch: torchEnabled }] });
-        torchBtn.classList.toggle('active', torchEnabled);
-        torchBtn.textContent = `الفلاش / الكشاف: ${torchEnabled ? 'يعمل' : 'متوقف'}`;
+        tmModel = await window.tmImage.load(url + 'model.json', url + 'metadata.json');
+        alert('تم تفعيل نموذج المطعم المخصص بنجاح ✔');
       } catch (e) {
-        alert('تعذر تشغيل الفلاش على هذا المتصفح.');
+        alert('تعذر تحميل النموذج. تأكد من صحة رابط Teachable Machine.');
       }
     });
 
-    function getOverlapRatio(boxA, boxB) {
-      const xA = Math.max(boxA[0], boxB[0]);
-      const yA = Math.max(boxA[1], boxB[1]);
-      const xB = Math.min(boxA[0] + boxA[2], boxB[0] + boxB[2]);
-      const yB = Math.min(boxA[1] + boxA[3], boxB[1] + boxB[3]);
-      const interArea = Math.max(0, xB - xA) * Math.max(0, yB - yA);
-      const areaA = boxA[2] * boxA[3];
-      return areaA > 0 ? interArea / areaA : 0;
+    // تحليل مناطق الزي الصحي (طاقية الشعر، الكمامة، القفازات)
+    function checkHygieneZones(aiBox) {
+      const [bx, by, bw, bh] = aiBox;
+      const violations = [];
+
+      const imgData = aiCtx.getImageData(
+        Math.max(0, Math.floor(bx)),
+        Math.max(0, Math.floor(by)),
+        Math.min(aiCanvas.width - Math.floor(bx), Math.floor(bw)),
+        Math.min(aiCanvas.height - Math.floor(by), Math.floor(bh))
+      );
+      const data = imgData.data;
+      const w = imgData.width;
+      const h = imgData.height;
+      if (w < 20 || h < 40) return violations;
+
+      function analyzeRegion(yStartPct, yEndPct, xStartPct, xEndPct) {
+        let skinPixels = 0, brightCapMaskPixels = 0, gloveBlueBlackPixels = 0, darkHairPixels = 0, total = 0;
+        const y0 = Math.floor(h * yStartPct), y1 = Math.floor(h * yEndPct);
+        const x0 = Math.floor(w * xStartPct), x1 = Math.floor(w * xEndPct);
+
+        for (let y = y0; y < y1; y += 2) {
+          for (let x = x0; x < x1; x += 2) {
+            const i = (y * w + x) * 4;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            total++;
+
+            // كشف لون البشرة الطبيعي
+            const isSkin = (r > 95 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 15);
+            // كشف لون الطاقية أو الكمامة (أبيض / أزرق طبي / سماوي)
+            const isBrightOrSurgical = (r > 165 && g > 165 && b > 165) || (b > r + 18 && b > 110);
+            // كشف لون القفازات (أزرق نتريل أو أسود داكن مطاطي أو أبيض)
+            const isGlove = (b > r + 20 && b > 95) || (r > 175 && g > 175 && b > 175) || (r < 45 && g < 45 && b < 50);
+            // كشف الشعر المكشوف الداكن
+            const isHair = (r < 65 && g < 55 && b < 55);
+
+            if (isSkin) skinPixels++;
+            if (isBrightOrSurgical) brightCapMaskPixels++;
+            if (isGlove) gloveBlueBlackPixels++;
+            if (isHair) darkHairPixels++;
+          }
+        }
+        return total > 0 ? {
+          skinRatio: skinPixels / total,
+          coverRatio: brightCapMaskPixels / total,
+          gloveRatio: gloveBlueBlackPixels / total,
+          hairRatio: darkHairPixels / total
+        } : { skinRatio: 0, coverRatio: 0, gloveRatio: 0, hairRatio: 0 };
+      }
+
+      // 1. فحص طاقية الشعر (أعلى 14% من جسم الشخص)
+      if (activeRules.cap) {
+        const headTop = analyzeRegion(0.0, 0.14, 0.25, 0.75);
+        if (headTop.coverRatio < 0.22 && (headTop.hairRatio > 0.35 || headTop.skinRatio > 0.25)) {
+          violations.push('بدون طاقية شعر');
+        }
+      }
+
+      // 2. فحص الكمامة (من 14% إلى 28% - منطقة الأنف والفم)
+      if (activeRules.mask) {
+        const lowerFace = analyzeRegion(0.14, 0.28, 0.30, 0.70);
+        if (lowerFace.coverRatio < 0.24 && lowerFace.skinRatio > 0.34) {
+          violations.push('بدون كمامة');
+        }
+      }
+
+      // 3. فحص القفازات (من 45% إلى 72% - منطقة اليدين أثناء العمل)
+      if (activeRules.gloves) {
+        const handsZone = analyzeRegion(0.45, 0.72, 0.10, 0.90);
+        if (handsZone.skinRatio > 0.16 && handsZone.gloveRatio < 0.14) {
+          violations.push('بدون قفازات');
+        }
+      }
+
+      return violations;
     }
 
-    // حلقة التحليل الخفيفة على الصورة المصغرة (تمنع اختناق المعالج تماماً)
+    // التقاط صورة المخالفة مع ختم البيانات وإرسالها للرقم
+    async function triggerViolationCapture(fullBbox, violationsList) {
+      if (!autoSnapEnabled) return;
+      const empName = await identifyEmployee(fullBbox);
+      const now = Date.now();
+      const key = `${empName}_${violationsList.join('_')}`;
+
+      // منع تكرار الالتقاط لنفس الموظف ونفس المخالفة قبل مرور 15 ثانية
+      if (lastViolationCooldown[key] && (now - lastViolationCooldown[key] < 15000)) return;
+      lastViolationCooldown[key] = now;
+
+      // إنشاء صورة توثيقية عالية الوضوح مع ختم البيانات
+      const snapCanvas = document.createElement('canvas');
+      snapCanvas.width = canvas.width;
+      snapCanvas.height = canvas.height + 76;
+      const sCtx = snapCanvas.getContext('2d');
+
+      // رسم إطار الكاميرا الحالي بالمربعات
+      sCtx.drawImage(canvas, 0, 0);
+
+      // شريط التوثيق السفلي داخل الصورة الملتقطة
+      sCtx.fillStyle = '#090d14';
+      sCtx.fillRect(0, canvas.height, snapCanvas.width, 76);
+      sCtx.strokeStyle = '#ff2a55';
+      sCtx.lineWidth = 3;
+      sCtx.strokeRect(1.5, canvas.height + 1.5, snapCanvas.width - 3, 73);
+
+      const timeStr = new Date().toLocaleString('ar-YE');
+      const reasonText = violationsList.join(' + ');
+
+      sCtx.direction = 'rtl';
+      sCtx.textAlign = 'right';
+      sCtx.fillStyle = '#ff5c7c';
+      sCtx.font = 'bold 16px system-ui, sans-serif';
+      sCtx.fillText(`🚨 مخالفة صحية: ${reasonText}  |  الموظف: ${empName}`, snapCanvas.width - 14, canvas.height + 28);
+
+      sCtx.fillStyle = '#f5d36c';
+      sCtx.font = 'bold 13px system-ui, sans-serif';
+      sCtx.fillText(`الوقت: ${timeStr}  |  إعداد وتقديم: هاني جعره (773329391)`, snapCanvas.width - 14, canvas.height + 56);
+
+      const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.88);
+      totalSnapshots++;
+      snapCountEl.textContent = totalSnapshots;
+
+      // إضافة البطاقة إلى سجل المخالفات في الصفحة
+      const waText = encodeURIComponent(
+        `🚨 *تنبيه رقابة جودة المطعم*\n` +
+        `👤 *الموظف:* ${empName}\n` +
+        `⚠️ *المخالفة:* ${reasonText}\n` +
+        `🕒 *الوقت:* ${timeStr}\n` +
+        `— نظام الرقابة الذكي (هاني جعره)`
+      );
+      const waUrl = `https://wa.me/${alertConfig.phone}?text=${waText}`;
+
+      const card = document.createElement('div');
+      card.className = 'v-card';
+      card.innerHTML = `
+        <img src="${dataUrl}" alt="مخالفة" />
+        <div class="v-info">
+          <div class="v-emp">👤 ${empName}</div>
+          <div class="v-reason">⚠️ ${reasonText}</div>
+          <div class="v-time">${timeStr}</div>
+          <div class="v-actions">
+            <a class="v-btn v-wa" href="${waUrl}" target="_blank">إرسال واتساب</a>
+            <a class="v-btn v-dl" href="${dataUrl}" download="مخالفة_${empName}_${Date.now()}.jpg">حفظ الصورة</a>
+          </div>
+        </div>
+      `;
+      violationsGrid.prepend(card);
+
+      // الإرسال الصامت التلقائي إذا تم تفعيل Bot API أو Ultramsg
+      if (alertConfig.mode === 'telegram' && alertConfig.token && alertConfig.chatId) {
+        snapCanvas.toBlob(async (blob) => {
+          const formData = new FormData();
+          formData.append('chat_id', alertConfig.chatId);
+          formData.append('photo', blob, 'violation.jpg');
+          formData.append('caption', `🚨 مخالفة صحية في المطعم\n👤 الموظف: ${empName}\n⚠️ المخالفة: ${reasonText}\n🕒 ${timeStr}`);
+          fetch(`https://api.telegram.org/bot${alertConfig.token}/sendPhoto`, { method: 'POST', body: formData }).catch(() => {});
+        }, 'image/jpeg', 0.85);
+      } else if (alertConfig.mode === 'ultramsg' && alertConfig.token && alertConfig.chatId) {
+        fetch(`https://api.ultramsg.com/${alertConfig.chatId}/messages/image`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: alertConfig.token,
+            to: alertConfig.phone,
+            image: dataUrl,
+            caption: `🚨 مخالفة صحية في المطعم | الموظف: ${empName} | المخالفة: ${reasonText} | ${timeStr}`
+          })
+        }).catch(() => {});
+      }
+    }
+
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      violationsGrid.innerHTML = '';
+      totalSnapshots = 0;
+      snapCountEl.textContent = '0';
+    });
+
+    // حلقة التحليل الذكية في الخلفية
     async function detectionLoop() {
-      if (model && video.readyState === 4 && aiCanvas.width > 0) {
+      const sourceReady = useIpCamera ? (ipStreamImg.complete && ipStreamImg.naturalWidth > 0) : (video.readyState === 4);
+      if (cocoModel && sourceReady && aiCanvas.width > 0) {
         try {
-          aiCtx.drawImage(video, 0, 0, aiCanvas.width, aiCanvas.height);
-          const rawResults = await model.detect(aiCanvas, 8, 0.56);
+          const src = useIpCamera ? ipStreamImg : video;
+          aiCtx.drawImage(src, 0, 0, aiCanvas.width, aiCanvas.height);
+
+          const raw = await cocoModel.detect(aiCanvas, 6, 0.55);
+          const persons = raw.filter(p => p.class === 'person');
+
+          // إذا كان هناك نموذج Teachable Machine مخصص للمطعم
+          let customViolations = [];
+          if (tmModel && persons.length > 0) {
+            const tmPreds = await tmModel.predict(aiCanvas);
+            tmPreds.forEach(p => {
+              if (p.probability > 0.78 && !p.className.includes('ملتزم')) {
+                customViolations.push(p.className);
+              }
+            });
+          }
 
           const scaleX = canvas.width / aiCanvas.width;
           const scaleY = canvas.height / aiCanvas.height;
 
-          const scaledValid = rawResults
-            .filter(p => !ignoredFalseClasses.has(p.class))
-            .map(p => ({
-              class: p.class,
-              score: p.score,
-              bbox: [
-                p.bbox[0] * scaleX,
-                p.bbox[1] * scaleY,
-                p.bbox[2] * scaleX,
-                p.bbox[3] * scaleY
-              ]
-            }));
+          let okTotal = 0;
+          let errTotal = 0;
+          const nextTracked = [];
 
-          const persons = scaledValid.filter(p => p.class === 'person');
-          const others = scaledValid.filter(p => {
-            if (p.class === 'person') return false;
-            return !persons.some(person => getOverlapRatio(p.bbox, person.bbox) > 0.45);
-          });
+          for (const p of persons) {
+            const fullBox = [
+              p.bbox[0] * scaleX,
+              p.bbox[1] * scaleY,
+              p.bbox[2] * scaleX,
+              p.bbox[3] * scaleY
+            ];
 
-          const finalDetections = [...persons, ...others];
-          const now = Date.now();
-          const updatedTracks = [];
+            const violations = tmModel ? customViolations : checkHygieneZones(p.bbox);
+            const hasViolation = violations.length > 0;
 
-          finalDetections.forEach(det => {
-            const isPerson = det.class === 'person';
-            const [tx, ty, tw, th] = det.bbox;
-            const tcx = tx + tw / 2;
-            const tcy = ty + th / 2;
-
-            let bestMatch = null;
-            let bestDist = 150;
-            trackedObjects.forEach(prev => {
-              if (prev.matched || prev.isPerson !== isPerson) return;
-              const pcx = prev.target[0] + prev.target[2] / 2;
-              const pcy = prev.target[1] + prev.target[3] / 2;
-              const dist = Math.hypot(tcx - pcx, tcy - pcy);
-              if (dist < bestDist) {
-                bestDist = dist;
-                bestMatch = prev;
-              }
-            });
-
-            if (bestMatch) {
-              bestMatch.matched = true;
-              bestMatch.target = det.bbox;
-              bestMatch.score = det.score;
-              bestMatch.class = det.class;
-              bestMatch.lastSeen = now;
-              updatedTracks.push(bestMatch);
+            if (hasViolation) {
+              errTotal++;
+              triggerViolationCapture(fullBox, violations);
             } else {
-              updatedTracks.push({
-                isPerson,
-                class: det.class,
-                score: det.score,
-                current: [...det.bbox],
-                target: [...det.bbox],
-                lastSeen: now,
-                matched: true
-              });
+              okTotal++;
             }
-          });
 
-          trackedObjects.forEach(prev => {
-            if (!prev.matched && (now - prev.lastSeen < 280)) {
-              updatedTracks.push(prev);
-            }
-            prev.matched = false;
-          });
+            nextTracked.push({
+              bbox: fullBox,
+              hasViolation,
+              label: hasViolation ? `مخالفة: ${violations.join('، ')}` : 'موظف ملتزم ✔'
+            });
+          }
 
-          trackedObjects = updatedTracks;
+          trackedStaff = nextTracked;
+          okCountEl.textContent = okTotal;
+          violationCountEl.textContent = errTotal;
 
-          humanCountEl.textContent = persons.length;
-          otherCountEl.textContent = others.length;
-
-          if (persons.length > 0) playBeep();
-
-          if (autoRecordEnabled) {
-            if (finalDetections.length > 0) {
-              lastDetectionTime = now;
-              if (!isRecording) startRecording(true);
-            } else if (isRecording && (now - lastDetectionTime > AUTO_STOP_DELAY)) {
-              stopRecording();
-            }
+          if (errTotal > 0) {
+            statusBadge.textContent = `⚠ رصد ${errTotal} مخالفة!`;
+            statusBadge.className = 'status-badge alert';
+          } else {
+            statusBadge.textContent = 'الرقابة نشطة ومستقرة';
+            statusBadge.className = 'status-badge ready';
           }
         } catch (e) {}
       }
-      setTimeout(detectionLoop, 140);
+      setTimeout(detectionLoop, 220);
     }
 
-    function drawHudBrackets(x, y, w, h, color, lineWidth) {
-      const corner = Math.min(w, h) * 0.22;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineWidth;
-
-      ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.strokeRect(x, y, w, h);
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
-      ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
-      ctx.moveTo(x, y + h - corner); ctx.lineTo(x, y + h); ctx.lineTo(x + corner, y + h);
-      ctx.moveTo(x + w - corner, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - corner);
-      ctx.stroke();
-    }
+    // حلقة الرسم الانسيابية (30 FPS بدون تقطيع)
+    let frameCounter = 0;
+    let lastFpsTime = performance.now();
 
     function drawFrame() {
-      if (video.readyState < 2) return;
+      const src = useIpCamera ? ipStreamImg : video;
+      if (!useIpCamera && video.readyState < 2) return;
 
-      // حساب FPS الفعلي
-      frameCount++;
+      frameCounter++;
       const nowPerf = performance.now();
-      if (nowPerf - lastFpsUpdate >= 1000) {
-        fpsCounterEl.textContent = frameCount;
-        frameCount = 0;
-        lastFpsUpdate = nowPerf;
+      if (nowPerf - lastFpsTime >= 1000) {
+        fpsCounterEl.textContent = frameCounter;
+        frameCounter = 0;
+        lastFpsTime = nowPerf;
       }
 
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
+      ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
 
-      const lineWidth = Math.max(3, Math.round(canvas.width / 190));
-      const fontSize = Math.max(15, Math.round(canvas.width / 34));
+      const lineW = Math.max(3, Math.round(canvas.width / 190));
+      const fontSize = Math.max(14, Math.round(canvas.width / 36));
       ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
 
-      trackedObjects.forEach(obj => {
-        for (let i = 0; i < 4; i++) {
-          obj.current[i] += (obj.target[i] - obj.current[i]) * 0.45;
-        }
+      trackedStaff.forEach(item => {
+        const [x, y, w, h] = item.bbox;
+        const color = item.hasViolation ? '#ff2a55' : '#00ff88';
 
-        const [x, y, w, h] = obj.current;
-        const color = obj.isPerson ? '#00ff88' : '#ff2a55';
-        const name = obj.isPerson ? 'بشر' : (arabicLabels[obj.class] || obj.class);
-        const conf = Math.round(obj.score * 100);
-        const labelText = `${name} ${conf}%`;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.strokeRect(x, y, w, h);
 
-        drawHudBrackets(x, y, w, h, color, lineWidth);
-
-        const textWidth = ctx.measureText(labelText).width;
-        const badgeW = textWidth + 18;
+        const textW = ctx.measureText(item.label).width;
+        const badgeW = textW + 18;
         const badgeH = fontSize + 10;
         const badgeX = Math.max(4, Math.min(x, canvas.width - badgeW - 4));
         const badgeY = y > badgeH + 4 ? y - badgeH - 2 : y + 4;
 
         ctx.fillStyle = color;
         ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-
-        ctx.fillStyle = obj.isPerson ? '#04130a' : '#ffffff';
-        ctx.fillText(labelText, badgeX + 9, badgeY + fontSize + 1);
+        ctx.fillStyle = item.hasViolation ? '#ffffff' : '#04130a';
+        ctx.fillText(item.label, badgeX + 9, badgeY + fontSize + 1);
       });
 
-      // الشريط السفلي داخل الفيديو المسجل
-      const barH = Math.max(28, Math.round(canvas.height / 17));
-      ctx.fillStyle = 'rgba(5, 7, 11, 0.76)';
+      // الشريط السفلي الدائم باسمك ورقمك
+      const barH = Math.max(26, Math.round(canvas.height / 18));
+      ctx.fillStyle = 'rgba(5, 7, 11, 0.78)';
       ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
-
-      const footerFont = Math.max(12, Math.round(canvas.width / 44));
-      ctx.font = `bold ${footerFont}px system-ui, sans-serif`;
+      ctx.font = `bold ${Math.max(12, Math.round(canvas.width / 45))}px system-ui, sans-serif`;
       ctx.fillStyle = '#f5d36c';
       ctx.textAlign = 'center';
       ctx.fillText('من إعداد وتقديم: هاني جعره  |  773329391', canvas.width / 2, canvas.height - barH / 3);
-
-      if (isRecording) {
-        ctx.fillStyle = 'rgba(200, 29, 59, 0.88)';
-        ctx.fillRect(12, 12, 92, 26);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.fillText('● REC', 58, 29);
-      }
     }
 
-    // مزامنة الرسم مع إطارات الكاميرا الفعلية لمنع التقطيع
-    function startSyncedRenderLoop(gen) {
-      if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    function startRenderLoop(gen) {
+      if (!useIpCamera && 'requestVideoFrameCallback' in HTMLVideoElement.prototype) {
         const step = () => {
           if (gen !== renderGeneration) return;
           drawFrame();
@@ -710,111 +1012,43 @@
       }
     }
 
-    function updateTimer() {
-      const secs = Math.floor((Date.now() - recordStartTime) / 1000);
-      const mins = String(Math.floor(secs / 60)).padStart(2, '0');
-      const rem = String(secs % 60).padStart(2, '0');
-      recTimerEl.textContent = `${mins}:${rem}`;
-    }
-
-    function startRecording(isAuto = false) {
-      if (isRecording) return;
-      recordedChunks = [];
-      downloadLink.style.display = 'none';
-
-      const stream = canvas.captureStream(30);
-      // إعطاء الأولوية للتشفير الصلب H.264 / MP4 لمنع تقطيع الفيديو في الاستوديو
-      const mimeTypes = [
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4;codecs=avc1',
-        'video/mp4',
-        'video/webm;codecs=h264',
-        'video/webm;codecs=vp8',
-        'video/webm'
-      ];
-      const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
-
-      try {
-        const options = { videoBitsPerSecond: 3500000 };
-        if (mimeType) options.mimeType = mimeType;
-        mediaRecorder = new MediaRecorder(stream, options);
-      } catch (e) {
-        alert('المتصفح لا يدعم تسجيل الفيديو المباشر.');
-        return;
+    // تسجيل الفيديو الانسيابي
+    let mediaRecorder = null, recordedChunks = [], isRecording = false;
+    const recordBtn = document.getElementById('recordBtn');
+    recordBtn.addEventListener('click', () => {
+      if (!isRecording) {
+        recordedChunks = [];
+        const stream = canvas.captureStream(30);
+        const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3000000 }) : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: mime || 'video/mp4' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `رقابة_المطعم_${Date.now()}.${(mime.includes('webm') ? 'webm' : 'mp4')}`;
+          a.click();
+        };
+        mediaRecorder.start(1000);
+        isRecording = true;
+        recordBtn.textContent = '■ إيقاف وحفظ الفيديو';
+        recordBtn.classList.add('active');
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        recordBtn.textContent = '● تسجيل فيديو';
+        recordBtn.classList.remove('active');
       }
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
-      };
-
-      mediaRecorder.onstop = () => {
-        clearInterval(timerInterval);
-        const type = mimeType || 'video/mp4';
-        const ext = type.includes('webm') ? 'webm' : 'mp4';
-        const blob = new Blob(recordedChunks, { type });
-        const url = URL.createObjectURL(blob);
-        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-
-        downloadLink.href = url;
-        downloadLink.download = `Hani_Radar_${stamp}.${ext}`;
-        downloadLink.style.display = 'flex';
-        downloadLink.click();
-      };
-
-      mediaRecorder.start(1000);
-      isRecording = true;
-      recordStartTime = Date.now();
-      recTimerEl.textContent = '00:00';
-      timerInterval = setInterval(updateTimer, 1000);
-
-      recordBtn.textContent = '■ إيقاف وحفظ الفيديو';
-      recordBtn.classList.add('active');
-      statusBadge.textContent = isAuto ? 'تسجيل تلقائي نشط' : 'جاري التسجيل...';
-      statusBadge.className = 'status-badge recording';
-    }
-
-    function stopRecording() {
-      if (!isRecording || !mediaRecorder) return;
-      mediaRecorder.stop();
-      isRecording = false;
-      recordBtn.textContent = '● بدء تسجيل الفيديو الانسيابي';
-      recordBtn.classList.remove('active');
-      statusBadge.textContent = 'الرادار نشط وجاهز';
-      statusBadge.className = 'status-badge ready';
-    }
-
-    recordBtn.addEventListener('click', () => isRecording ? stopRecording() : startRecording(false));
-
-    autoRecordBtn.addEventListener('click', () => {
-      autoRecordEnabled = !autoRecordEnabled;
-      autoRecordBtn.textContent = `التسجيل التلقائي: ${autoRecordEnabled ? 'مفعّل' : 'متوقف'}`;
-      autoRecordBtn.classList.toggle('active', autoRecordEnabled);
-    });
-
-    soundBtn.addEventListener('click', () => {
-      soundAlertEnabled = !soundAlertEnabled;
-      soundBtn.textContent = `تنبيه صوتي: ${soundAlertEnabled ? 'مفعّل' : 'متوقف'}`;
-      soundBtn.classList.toggle('active', soundAlertEnabled);
-      if (soundAlertEnabled) playBeep();
-    });
-
-    switchCamBtn.addEventListener('click', async () => {
-      useFrontCamera = !useFrontCamera;
-      await startCamera();
     });
 
     async function init() {
-      try {
-        await tf.setBackend('webgl');
-        await tf.ready();
-      } catch (e) {}
-
-      await startCamera();
-      model = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
-      statusBadge.textContent = 'الرادار نشط وجاهز';
+      try { await tf.setBackend('webgl'); await tf.ready(); } catch (e) {}
+      await startPhoneCamera();
+      cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+      statusBadge.textContent = 'الرقابة نشطة ومستقرة';
       statusBadge.className = 'status-badge ready';
-      recordBtn.disabled = false;
       detectionLoop();
+      loadFaceModels(); // تحميل محرك التعرف على الوجوه في الخلفية
     }
 
     init();
