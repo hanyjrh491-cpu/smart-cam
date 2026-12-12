@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>نظام الرقابة الصحية الذكي للمطاعم | هاني جعره</title>
-  <!-- مكتبات الذكاء الاصطناعي لرصد الأشخاص والتعرف على الوجوه -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
@@ -71,7 +70,6 @@
 
     .container { width: 95%; max-width: 760px; }
 
-    /* شاشة العرض */
     .viewer-wrapper {
       margin-top: 12px; border-radius: 16px; padding: 3px;
       background: linear-gradient(135deg, var(--gold), rgba(212, 175, 55, 0.15), var(--gold));
@@ -87,7 +85,6 @@
     }
     #outputCanvas { width: 100%; height: auto; display: block; }
 
-    /* شريط الإحصائيات */
     .stats-grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 10px;
     }
@@ -102,9 +99,12 @@
     .val-gold { color: var(--gold-light); }
     .val-fps { color: #58a6ff; }
 
-    /* أزرار التحكم والقواعد الصحية */
+    /* أزرار شروط الرقابة (طاقية، كمامة، نظارات، قفازات) */
     .rules-bar {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 10px;
+    }
+    @media (min-width: 520px) {
+      .rules-bar { grid-template-columns: repeat(4, 1fr); }
     }
     .rule-chip {
       background: var(--bg-card); border: 1px solid var(--border);
@@ -121,10 +121,10 @@
     .controls {
       margin-top: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
     }
-    button, .btn-link {
+    button {
       padding: 12px 10px; border-radius: 11px; font-size: 13px; font-weight: 700;
       cursor: pointer; border: 1px solid var(--border); background: var(--bg-card);
-      color: var(--text-main); text-align: center; text-decoration: none;
+      color: var(--text-main); text-align: center;
       display: flex; align-items: center; justify-content: center; gap: 6px;
     }
     button:active { transform: scale(0.97); }
@@ -139,7 +139,6 @@
     }
     .btn-record.active { background: #6d28d9; border-color: #a78bfa; }
 
-    /* البطاقات القابلة للطي (كاميرات المطعم + سجل الموظفين + الإرسال التلقائي) */
     details.panel {
       margin-top: 10px; background: var(--bg-card); border: 1px solid var(--border);
       border-radius: 13px; overflow: hidden;
@@ -162,10 +161,7 @@
 
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 
-    /* قائمة الموظفين المسجلين */
-    .staff-list {
-      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
-    }
+    .staff-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .staff-badge {
       background: var(--bg-input); border: 1px solid var(--border);
       border-radius: 999px; padding: 4px 10px 4px 6px;
@@ -174,7 +170,6 @@
     .staff-badge img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
     .staff-del { color: var(--crimson); cursor: pointer; font-weight: bold; padding: 0 4px; }
 
-    /* سجل المخالفات المصورة */
     .violations-section { margin-top: 14px; }
     .sec-header {
       display: flex; justify-content: space-between; align-items: center;
@@ -187,7 +182,7 @@
       background: var(--bg-card); border: 1px solid rgba(255, 42, 85, 0.45);
       border-radius: 12px; overflow: hidden;
     }
-    .v-card img { width: 100%; height: 150px; object-fit: cover; display: block; }
+    .v-card img { width: 100%; height: 155px; object-fit: cover; display: block; }
     .v-info { padding: 9px; font-size: 12px; }
     .v-emp { font-weight: 800; color: var(--emerald); margin-bottom: 3px; }
     .v-reason { color: #ff7b93; font-weight: 700; margin-bottom: 4px; }
@@ -265,11 +260,12 @@
       </div>
     </div>
 
-    <!-- اختيار شروط الزي الصحي المطلوب فحصها -->
+    <!-- اختيار شروط الرقابة المطلوب فحصها -->
     <div class="rules-bar">
-      <div id="ruleCap" class="rule-chip active" data-rule="cap">✔ فحص طاقية الشعر</div>
-      <div id="ruleMask" class="rule-chip active" data-rule="mask">✔ فحص الكمامة</div>
-      <div id="ruleGloves" class="rule-chip active" data-rule="gloves">✔ فحص القفازات</div>
+      <div id="ruleCap" class="rule-chip active" data-rule="cap">✔ طاقية شعر</div>
+      <div id="ruleMask" class="rule-chip active" data-rule="mask">✔ كمامة</div>
+      <div id="ruleGlasses" class="rule-chip active" data-rule="glasses">✔ نظارات</div>
+      <div id="ruleGloves" class="rule-chip" data-rule="gloves">✖ قفازات</div>
     </div>
 
     <!-- أزرار التشغيل السريع -->
@@ -279,27 +275,22 @@
       <button id="switchCamBtn">🔄 تبديل الكاميرا</button>
     </div>
 
-    <!-- 1. ربط كاميرات المطعم ونموذج التدريب -->
+    <!-- 1. ربط كاميرات المطعم -->
     <details class="panel">
-      <summary>📹 ربط كاميرات المطعم أو نموذج الذكاء الاصطناعي المخصص <span>▼</span></summary>
+      <summary>📹 ربط كاميرات المطعم الشبكية (IP / MJPEG) <span>▼</span></summary>
       <div class="panel-body">
         <div class="field-group">
-          <label>مصدر البث (كاميرا الجوال أو رابط كاميرا المطعم الشبكية IP/MJPEG/HLS):</label>
-          <input type="text" id="camUrlInput" placeholder="اتركه فارغاً لكاميرا الجوال، أو ضع رابط الكاميرا مثل: http://192.168.1.50:8080/video" />
+          <label>رابط كاميرا المطعم (اتركه فارغاً لكاميرا الجوال):</label>
+          <input type="text" id="camUrlInput" placeholder="http://192.168.1.50:8080/video" />
           <div class="row-2">
             <button id="connectIpBtn" type="button">ربط كاميرا المطعم</button>
             <button id="usePhoneCamBtn" type="button">استخدام كاميرا الجوال</button>
           </div>
         </div>
-        <div class="field-group">
-          <label>رابط نموذج Teachable Machine (اختياري لرفع دقة الطاقية والكمامة والقفازات لـ 99%):</label>
-          <input type="text" id="tmModelInput" placeholder="https://teachablemachine.withgoogle.com/models/XXXX/" />
-          <button id="loadTmBtn" type="button" style="width:100%; margin-top:6px;">تفعيل النموذج المخصص</button>
-        </div>
       </div>
     </details>
 
-    <!-- 2. تسجيل وجوه الموظفين للتعرف التلقائي -->
+    <!-- 2. تسجيل وجوه الموظفين -->
     <details class="panel" open>
       <summary>👤 تسجيل وجوه الموظفين (للتعرف على اسم الموظف تلقائياً) <span>▼</span></summary>
       <div class="panel-body">
@@ -335,11 +326,11 @@
         </div>
         <div id="apiFieldsBox" style="display:none;">
           <div class="field-group">
-            <label id="apiTokenLabel">رمز التوكن (Token):</label>
+            <label>رمز التوكن (Token):</label>
             <input type="text" id="apiTokenInput" placeholder="أدخل Token الخاص بالبوت أو Ultramsg" />
           </div>
           <div class="field-group">
-            <label id="apiIdLabel">معرّف المحادثة / Instance ID:</label>
+            <label>معرّف المحادثة / Instance ID:</label>
             <input type="text" id="apiChatIdInput" placeholder="أدخل Chat ID أو Instance ID" />
           </div>
         </div>
@@ -368,9 +359,13 @@
     const canvas = document.getElementById('outputCanvas');
     const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
 
-    // كانفاس مصغّر لتحليل سريع يمنع تقطيع الفيديو
+    // كانفاس مصغّر لرصد الأشخاص بسرعة فائقة بدون تقطيع
     const aiCanvas = document.createElement('canvas');
     const aiCtx = aiCanvas.getContext('2d', { willReadFrequently: true });
+
+    // كانفاس عالي الدقة لقص منطقة الرأس والوجه بدقة 100%
+    const headCanvas = document.createElement('canvas');
+    const headCtx = headCanvas.getContext('2d', { willReadFrequently: true });
 
     const statusBadge = document.getElementById('statusBadge');
     const okCountEl = document.getElementById('okCount');
@@ -381,7 +376,6 @@
     const errorMsg = document.getElementById('errorMsg');
 
     let cocoModel = null;
-    let tmModel = null;
     let faceModelsLoaded = false;
     let currentStream = null;
     let useFrontCamera = false;
@@ -392,14 +386,12 @@
     let autoSnapEnabled = true;
     let totalSnapshots = 0;
 
-    // قواعد الفحص النشطة
-    const activeRules = { cap: true, mask: true, gloves: true };
+    // شروط الرقابة (الطاقية والكمامة والنظارات مفعّلة افتراضياً)
+    const activeRules = { cap: true, mask: true, glasses: true, gloves: false };
 
-    // سجل الموظفين (الاسم + بصمة الوجه 128D)
     let registeredStaff = [];
-    let lastViolationCooldown = {}; // منع تكرار التصوير لنفس الموظف خلال 15 ثانية
+    let lastViolationCooldown = {};
 
-    // إعدادات الإرسال
     let alertConfig = {
       phone: localStorage.getItem('rest_phone') || '967773329391',
       mode: localStorage.getItem('rest_send_mode') || 'auto_download_wa',
@@ -415,8 +407,7 @@
 
     function toggleApiFields() {
       const mode = document.getElementById('sendModeSelect').value;
-      const box = document.getElementById('apiFieldsBox');
-      box.style.display = mode === 'auto_download_wa' ? 'none' : 'block';
+      document.getElementById('apiFieldsBox').style.display = mode === 'auto_download_wa' ? 'none' : 'block';
     }
     document.getElementById('sendModeSelect').addEventListener('change', toggleApiFields);
 
@@ -433,14 +424,13 @@
       alert('تم حفظ إعدادات الإرسال بنجاح.');
     });
 
-    // تفعيل/إيقاف شروط الزي الصحي
     document.querySelectorAll('.rule-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         const rule = chip.dataset.rule;
         activeRules[rule] = !activeRules[rule];
         chip.classList.toggle('active', activeRules[rule]);
-        const labels = { cap: 'طاقية الشعر', mask: 'الكمامة', gloves: 'القفازات' };
-        chip.textContent = `${activeRules[rule] ? '✔' : '✖'} فحص ${labels[rule]}`;
+        const labels = { cap: 'طاقية شعر', mask: 'كمامة', glasses: 'نظارات', gloves: 'قفازات' };
+        chip.textContent = `${activeRules[rule] ? '✔' : '✖'} ${labels[rule]}`;
       });
     });
 
@@ -449,7 +439,6 @@
       e.target.textContent = `📸 الالتقاط التلقائي للمخالفات: ${autoSnapEnabled ? 'مفعّل' : 'متوقف'}`;
     });
 
-    // منع انطفاء شاشة الجوال
     async function keepScreenAwake() {
       try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
     }
@@ -457,10 +446,10 @@
       if (document.visibilityState === 'visible') keepScreenAwake();
     });
 
-    // تحميل نماذج التعرف على الوجوه في الخلفية بدون تأخير الكاميرا
+    // تحميل نماذج نقاط الوجه الـ 68 والتعرف على الهوية
     async function loadFaceModels() {
       const statusEl = document.getElementById('faceStatusMsg');
-      statusEl.textContent = 'جاري تجهيز محرك التعرف على وجوه الموظفين...';
+      statusEl.textContent = 'جاري تحميل محرك نقاط الوجه والرقابة الدقيقة...';
       try {
         const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model';
         await Promise.all([
@@ -470,9 +459,9 @@
         ]);
         faceModelsLoaded = true;
         loadSavedStaff();
-        statusEl.textContent = 'محرك التعرف على الوجوه جاهز ✔';
+        statusEl.textContent = 'محرك نقاط الوجه (68 نقطة) جاهز ✔';
       } catch (e) {
-        statusEl.textContent = 'تعذر تحميل محرك الوجوه (تأكد من الاتصال بالإنترنت).';
+        statusEl.textContent = 'تعذر تحميل محرك الوجه (تأكد من الاتصال بالإنترنت).';
       }
     }
 
@@ -515,7 +504,6 @@
       });
     }
 
-    // استخراج بصمة الوجه وحفظ الموظف
     async function registerEmployeeFromSource(sourceEl, name) {
       const statusEl = document.getElementById('faceStatusMsg');
       if (!faceModelsLoaded) {
@@ -523,21 +511,20 @@
         return;
       }
       if (!name) {
-        alert('اكتب اسم الموظف أولاً قبل التقاط أو اختيار صورته.');
+        alert('اكتب اسم الموظف أولاً.');
         return;
       }
-      statusEl.textContent = `جاري تحليل وجه (${name})...`;
+      statusEl.textContent = `جاري حفظ بصمة وجه (${name})...`;
       const detection = await faceapi
         .detectSingleFace(sourceEl, new faceapi.TinyFaceDetectorOptions())
         .withFaceLandmarks()
         .withFaceDescriptor();
 
       if (!detection) {
-        statusEl.textContent = 'لم يتم العثور على وجه واضح! قرّب الوجه للإضاءة وحاول مجدداً.';
+        statusEl.textContent = 'لم يتم العثور على وجه واضح! وجّه الوجه للكاميرا وحاول مجدداً.';
         return;
       }
 
-      // حفظ صورة مصغرة للموظف
       const thumbCanvas = document.createElement('canvas');
       thumbCanvas.width = 80; thumbCanvas.height = 80;
       thumbCanvas.getContext('2d').drawImage(sourceEl, 0, 0, 80, 80);
@@ -553,13 +540,11 @@
     }
 
     document.getElementById('captureFaceBtn').addEventListener('click', () => {
-      const name = document.getElementById('empNameInput').value.trim();
-      registerEmployeeFromSource(canvas, name);
+      registerEmployeeFromSource(canvas, document.getElementById('empNameInput').value.trim());
     });
 
     document.getElementById('uploadFaceBtn').addEventListener('click', () => {
-      const name = document.getElementById('empNameInput').value.trim();
-      if (!name) { alert('اكتب اسم الموظف أولاً.'); return; }
+      if (!document.getElementById('empNameInput').value.trim()) { alert('اكتب اسم الموظف أولاً.'); return; }
       document.getElementById('faceFileInput').click();
     });
 
@@ -572,40 +557,260 @@
       img.src = URL.createObjectURL(file);
     });
 
-    // التعرف على هوية الموظف من إطار الفيديو
-    async function identifyEmployee(bbox) {
-      if (!faceModelsLoaded || registeredStaff.length === 0) return 'موظف غير مسجل';
-      try {
-        const cropCanvas = document.createElement('canvas');
-        const [x, y, w, h] = bbox;
-        cropCanvas.width = Math.max(120, Math.round(w));
-        cropCanvas.height = Math.max(120, Math.round(h * 0.6)); // التركيز على النصف العلوي (الوجه)
-        cropCanvas.getContext('2d').drawImage(
-          canvas,
-          Math.max(0, x), Math.max(0, y), w, h * 0.6,
-          0, 0, cropCanvas.width, cropCanvas.height
-        );
+    // تحويل RGB إلى YCbCr لتمييز لون البشرة الحقيقي تحت مختلف الإضاءات
+    function rgbToYCbCr(r, g, b) {
+      const y  =  0.299 * r + 0.587 * g + 0.114 * b;
+      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      return { y, cb, cr };
+    }
 
-        const det = await faceapi
-          .detectSingleFace(cropCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+    function isSkinTone(cb, cr) {
+      return cb >= 76 && cb <= 129 && cr >= 132 && cr <= 176;
+    }
+
+    // تحليل دقيق للرأس والوجه باستخدام 68 نقطة تشريحية
+    async function inspectPersonHygieneAndIdentity(srcElement, fullBbox, aiBbox) {
+      const violations = [];
+      let empName = 'موظف غير مسجل';
+
+      const [fx, fy, fw, fh] = fullBbox;
+      const srcW = useIpCamera ? ipStreamImg.naturalWidth : video.videoWidth;
+      const srcH = useIpCamera ? ipStreamImg.naturalHeight : video.videoHeight;
+
+      // 1. قص منطقة الرأس والكتفين بدقة كاملة من مصدر الكاميرا مباشرة
+      const cropX = Math.max(0, Math.floor(fx - fw * 0.08));
+      const cropY = Math.max(0, Math.floor(fy - fh * 0.08));
+      const cropW = Math.min(srcW - cropX, Math.floor(fw * 1.16));
+      const cropH = Math.min(srcH - cropY, Math.floor(fh * 0.65));
+
+      let faceAnalyzed = false;
+
+      if (faceModelsLoaded && cropW > 30 && cropH > 30) {
+        const scale = Math.min(1, 320 / Math.max(cropW, cropH));
+        headCanvas.width = Math.max(60, Math.round(cropW * scale));
+        headCanvas.height = Math.max(60, Math.round(cropH * scale));
+        headCtx.drawImage(srcElement, cropX, cropY, cropW, cropH, 0, 0, headCanvas.width, headCanvas.height);
+
+        const faceDet = await faceapi
+          .detectSingleFace(headCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.38 }))
           .withFaceLandmarks()
           .withFaceDescriptor();
 
-        if (!det) return 'موظف (الوجه غير مواجه للكاميرا)';
+        if (faceDet) {
+          faceAnalyzed = true;
 
-        let bestName = 'موظف غير مسجل';
-        let bestDist = 0.56;
-        registeredStaff.forEach(emp => {
-          const dist = faceapi.euclideanDistance(det.descriptor, emp.descriptor);
-          if (dist < bestDist) {
-            bestDist = dist;
-            bestName = emp.name;
+          // التعرف على هوية الموظف
+          if (registeredStaff.length > 0) {
+            let bestDist = 0.56;
+            registeredStaff.forEach(emp => {
+              const dist = faceapi.euclideanDistance(faceDet.descriptor, emp.descriptor);
+              if (dist < bestDist) {
+                bestDist = dist;
+                empName = emp.name;
+              }
+            });
           }
-        });
-        return bestName;
-      } catch (e) {
-        return 'موظف غير مسجل';
+
+          const pts = faceDet.landmarks.positions;
+          const imgData = headCtx.getImageData(0, 0, headCanvas.width, headCanvas.height);
+          const data = imgData.data;
+          const W = headCanvas.width;
+          const H = headCanvas.height;
+
+          const getPx = (px, py) => {
+            const x = Math.max(0, Math.min(W - 1, Math.round(px)));
+            const y = Math.max(0, Math.min(H - 1, Math.round(py)));
+            const i = (y * W + x) * 4;
+            return { r: data[i], g: data[i + 1], b: data[i + 2] };
+          };
+
+          const browTopY = Math.min(pts[19].y, pts[24].y);
+          const chinY = pts[8].y;
+          const faceH = Math.max(20, chinY - browTopY);
+
+          // معايرة لون بشرة الموظف من جبهته (فوق الحاجبين مباشرة)
+          let refCb = 0, refCr = 0, refY = 0, refCount = 0;
+          const fhX0 = Math.floor(pts[19].x), fhX1 = Math.floor(pts[24].x);
+          const fhY0 = Math.max(0, Math.floor(browTopY - faceH * 0.22));
+          const fhY1 = Math.max(fhY0 + 2, Math.floor(browTopY - faceH * 0.05));
+
+          for (let y = fhY0; y <= fhY1; y++) {
+            for (let x = fhX0; x <= fhX1; x++) {
+              const { r, g, b } = getPx(x, y);
+              const ycc = rgbToYCbCr(r, g, b);
+              refY += ycc.y; refCb += ycc.cb; refCr += ycc.cr; refCount++;
+            }
+          }
+          if (refCount > 0) { refY /= refCount; refCb /= refCount; refCr /= refCount; }
+
+          // أ) فحص طاقية الشعر (منطقة التاج فوق الجبهة: -0.85*faceH إلى -0.35*faceH)
+          if (activeRules.cap) {
+            const capX0 = Math.max(0, Math.floor(pts[1].x));
+            const capX1 = Math.min(W - 1, Math.floor(pts[15].x));
+            const capY0 = Math.max(0, Math.floor(browTopY - faceH * 0.85));
+            const capY1 = Math.max(capY0 + 3, Math.floor(browTopY - faceH * 0.34));
+
+            let hairOrSkin = 0, capCovered = 0, totalCapPx = 0;
+            for (let y = capY0; y <= capY1; y += 2) {
+              for (let x = capX0; x <= capX1; x += 2) {
+                const { r, g, b } = getPx(x, y);
+                const ycc = rgbToYCbCr(r, g, b);
+                totalCapPx++;
+
+                const isHair = (ycc.y < 72 && Math.abs(r - b) < 28);
+                const isBareScalp = isSkinTone(ycc.cb, ycc.cr);
+                // طاقية بيضاء أو طبية زرقاء/سماوية أو ملونة
+                const isCap = (ycc.y > 168) || (b > r + 18 && b > 95) || (g > r + 18 && g > 95);
+
+                if (isCap) capCovered++;
+                else if (isHair || isBareScalp) hairOrSkin++;
+              }
+            }
+            if (totalCapPx > 10 && (capCovered / totalCapPx) < 0.28 && (hairOrSkin / totalCapPx) > 0.38) {
+              violations.push('بدون طاقية');
+            }
+          }
+
+          // ب) فحص الكمامة بدقة (منطقة الأنف والفم والذقن: من النقطة 29 إلى الذقن 8)
+          if (activeRules.mask) {
+            const mX0 = Math.max(0, Math.floor(pts[4].x));
+            const mX1 = Math.min(W - 1, Math.floor(pts[12].x));
+            const mY0 = Math.max(0, Math.floor(pts[29].y)); // منتصف الأنف
+            const mY1 = Math.min(H - 1, Math.floor(pts[8].y));  // أسفل الذقن
+
+            let skinLikeCount = 0, totalMouthZone = 0;
+            for (let y = mY0; y <= mY1; y += 2) {
+              for (let x = mX0; x <= mX1; x += 2) {
+                const { r, g, b } = getPx(x, y);
+                const ycc = rgbToYCbCr(r, g, b);
+                totalMouthZone++;
+
+                const closeToForehead = refCount > 0 && Math.hypot(ycc.cb - refCb, ycc.cr - refCr) < 19;
+                if (isSkinTone(ycc.cb, ycc.cr) || closeToForehead) {
+                  skinLikeCount++;
+                }
+              }
+            }
+
+            // فحص تباين الشفاه (النقاط 48 إلى 67)
+            const lipX0 = Math.floor(pts[48].x), lipX1 = Math.floor(pts[54].x);
+            const lipY0 = Math.floor(pts[50].y), lipY1 = Math.floor(pts[57].y);
+            let lipRednessSum = 0, lipPxCount = 0;
+            for (let y = lipY0; y <= lipY1; y++) {
+              for (let x = lipX0; x <= lipX1; x++) {
+                const { r, g, b } = getPx(x, y);
+                lipRednessSum += (r - g);
+                lipPxCount++;
+              }
+            }
+            const avgLipRedness = lipPxCount > 0 ? lipRednessSum / lipPxCount : 0;
+            const uncoveredRatio = totalMouthZone > 0 ? skinLikeCount / totalMouthZone : 0;
+
+            // إذا كانت البشرة والشفاه مكشوفة في منطقة الفم والأنف -> بدون كمامة
+            if (uncoveredRatio > 0.44 || (uncoveredRatio > 0.34 && avgLipRedness > 14)) {
+              violations.push('بدون كمامة');
+            }
+          }
+
+          // ج) فحص النظارات (حواف جسر الأنف بين العينين + الإطار السفلي تحت العينين)
+          if (activeRules.glasses) {
+            const leftEyeInner = pts[39];
+            const rightEyeInner = pts[42];
+            const leftEyeBottom = pts[41];
+            const rightEyeBottom = pts[46];
+
+            // قياس حدة الحواف في منطقة خالية من الإطارات (منتصف الجبهة) للمقارنة
+            const calcEdgeStrength = (x0, y0, x1, y1) => {
+              let sum = 0, cnt = 0;
+              const sx0 = Math.max(1, Math.floor(x0)), sy0 = Math.max(1, Math.floor(y0));
+              const sx1 = Math.min(W - 2, Math.floor(x1)), sy1 = Math.min(H - 2, Math.floor(y1));
+              for (let y = sy0; y <= sy1; y++) {
+                for (let x = sx0; x <= sx1; x++) {
+                  const pL = getPx(x - 1, y), pR = getPx(x + 1, y);
+                  const pU = getPx(x, y - 1), pD = getPx(x, y + 1);
+                  const gx = Math.abs((pR.r + pR.g + pR.b) - (pL.r + pL.g + pL.b)) / 3;
+                  const gy = Math.abs((pD.r + pD.g + pD.b) - (pU.r + pU.g + pU.b)) / 3;
+                  sum += (gx + gy);
+                  cnt++;
+                }
+              }
+              return cnt > 0 ? sum / cnt : 0;
+            };
+
+            const smoothRefEdge = Math.max(4.5, calcEdgeStrength(
+              pts[19].x, browTopY - faceH * 0.20,
+              pts[24].x, browTopY - faceH * 0.06
+            ));
+
+            // 1. جسر الأنف بين العينين (حيث يمر جسر النظارة أفقياً)
+            const bridgeEdge = calcEdgeStrength(
+              leftEyeInner.x, leftEyeInner.y - faceH * 0.05,
+              rightEyeInner.x, rightEyeInner.y + faceH * 0.06
+            );
+
+            // 2. أسفل محجر العينين (حيث يمر الإطار السفلي للنظارة)
+            const underLeftEdge = calcEdgeStrength(
+              pts[36].x, leftEyeBottom.y + 1,
+              pts[39].x, leftEyeBottom.y + faceH * 0.16
+            );
+            const underRightEdge = calcEdgeStrength(
+              pts[42].x, rightEyeBottom.y + 1,
+              pts[45].x, rightEyeBottom.y + faceH * 0.16
+            );
+
+            const frameEdgeScore = Math.max(bridgeEdge, (underLeftEdge + underRightEdge) / 2);
+            const hasGlassesFrame = (frameEdgeScore / smoothRefEdge) > 1.55 && frameEdgeScore > 13;
+
+            if (!hasGlassesFrame) {
+              violations.push('بدون نظارات');
+            }
+          }
+        }
       }
+
+      // 2. فحص احتياطي إذا كان الموظف جانبياً ولم تظهر نقاط الوجه كاملة
+      if (!faceAnalyzed && activeRules.cap) {
+        const [bx, by, bw, bh] = aiBbox;
+        const w = Math.floor(bw), h = Math.floor(bh * 0.15);
+        if (w > 12 && h > 6) {
+          const headData = aiCtx.getImageData(Math.max(0, Math.floor(bx + bw * 0.25)), Math.max(0, Math.floor(by)), Math.floor(bw * 0.5), h).data;
+          let darkHair = 0, capBright = 0, tot = 0;
+          for (let i = 0; i < headData.length; i += 8) {
+            const r = headData[i], g = headData[i + 1], b = headData[i + 2];
+            const y = 0.299 * r + 0.587 * g + 0.114 * b;
+            tot++;
+            if (y > 170 || (b > r + 20 && b > 100)) capBright++;
+            else if (y < 68) darkHair++;
+          }
+          if (tot > 0 && (capBright / tot) < 0.22 && (darkHair / tot) > 0.42) {
+            violations.push('بدون طاقية');
+          }
+        }
+      }
+
+      // 3. فحص القفازات عند تفعيله
+      if (activeRules.gloves) {
+        const [bx, by, bw, bh] = aiBbox;
+        const hY0 = Math.max(0, Math.floor(by + bh * 0.48));
+        const hH = Math.min(aiCanvas.height - hY0, Math.floor(bh * 0.28));
+        if (bw > 20 && hH > 10) {
+          const handData = aiCtx.getImageData(Math.max(0, Math.floor(bx)), hY0, Math.floor(bw), hH).data;
+          let bareHands = 0, glovesPx = 0, tot = 0;
+          for (let i = 0; i < handData.length; i += 8) {
+            const r = handData[i], g = handData[i + 1], b = handData[i + 2];
+            const ycc = rgbToYCbCr(r, g, b);
+            tot++;
+            if (isSkinTone(ycc.cb, ycc.cr)) bareHands++;
+            if ((b > r + 20 && b > 95) || (r < 45 && g < 45 && b < 50)) glovesPx++;
+          }
+          if (tot > 0 && (bareHands / tot) > 0.16 && (glovesPx / tot) < 0.12) {
+            violations.push('بدون قفازات');
+          }
+        }
+      }
+
+      return { violations, empName };
     }
 
     // تشغيل كاميرا الجوال
@@ -644,7 +849,6 @@
       }
     }
 
-    // ربط كاميرا المطعم عبر رابط البث
     document.getElementById('connectIpBtn').addEventListener('click', () => {
       const url = document.getElementById('camUrlInput').value.trim();
       if (!url) { alert('أدخل رابط كاميرا المطعم أولاً.'); return; }
@@ -662,7 +866,7 @@
       };
       ipStreamImg.onerror = () => {
         errorMsg.style.display = 'block';
-        errorMsg.textContent = 'تعذر الاتصال برابط كاميرا المطعم. تأكد أن الجوال متصل بنفس شبكة الواي فاي وأن الرابط يبث بصيغة HTTP/MJPEG.';
+        errorMsg.textContent = 'تعذر الاتصال برابط كاميرا المطعم.';
       };
       ipStreamImg.src = url;
     });
@@ -673,125 +877,21 @@
       startPhoneCamera();
     });
 
-    // تحميل نموذج Teachable Machine مخصص للمطعم
-    document.getElementById('loadTmBtn').addEventListener('click', async () => {
-      let url = document.getElementById('tmModelInput').value.trim();
-      if (!url) return;
-      if (!url.endsWith('/')) url += '/';
-      try {
-        if (!window.tmImage) {
-          await new Promise((res, rej) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js';
-            s.onload = res; s.onerror = rej;
-            document.head.appendChild(s);
-          });
-        }
-        tmModel = await window.tmImage.load(url + 'model.json', url + 'metadata.json');
-        alert('تم تفعيل نموذج المطعم المخصص بنجاح ✔');
-      } catch (e) {
-        alert('تعذر تحميل النموذج. تأكد من صحة رابط Teachable Machine.');
-      }
-    });
-
-    // تحليل مناطق الزي الصحي (طاقية الشعر، الكمامة، القفازات)
-    function checkHygieneZones(aiBox) {
-      const [bx, by, bw, bh] = aiBox;
-      const violations = [];
-
-      const imgData = aiCtx.getImageData(
-        Math.max(0, Math.floor(bx)),
-        Math.max(0, Math.floor(by)),
-        Math.min(aiCanvas.width - Math.floor(bx), Math.floor(bw)),
-        Math.min(aiCanvas.height - Math.floor(by), Math.floor(bh))
-      );
-      const data = imgData.data;
-      const w = imgData.width;
-      const h = imgData.height;
-      if (w < 20 || h < 40) return violations;
-
-      function analyzeRegion(yStartPct, yEndPct, xStartPct, xEndPct) {
-        let skinPixels = 0, brightCapMaskPixels = 0, gloveBlueBlackPixels = 0, darkHairPixels = 0, total = 0;
-        const y0 = Math.floor(h * yStartPct), y1 = Math.floor(h * yEndPct);
-        const x0 = Math.floor(w * xStartPct), x1 = Math.floor(w * xEndPct);
-
-        for (let y = y0; y < y1; y += 2) {
-          for (let x = x0; x < x1; x += 2) {
-            const i = (y * w + x) * 4;
-            const r = data[i], g = data[i + 1], b = data[i + 2];
-            total++;
-
-            // كشف لون البشرة الطبيعي
-            const isSkin = (r > 95 && g > 40 && b > 20 && r > g && r > b && Math.abs(r - g) > 15);
-            // كشف لون الطاقية أو الكمامة (أبيض / أزرق طبي / سماوي)
-            const isBrightOrSurgical = (r > 165 && g > 165 && b > 165) || (b > r + 18 && b > 110);
-            // كشف لون القفازات (أزرق نتريل أو أسود داكن مطاطي أو أبيض)
-            const isGlove = (b > r + 20 && b > 95) || (r > 175 && g > 175 && b > 175) || (r < 45 && g < 45 && b < 50);
-            // كشف الشعر المكشوف الداكن
-            const isHair = (r < 65 && g < 55 && b < 55);
-
-            if (isSkin) skinPixels++;
-            if (isBrightOrSurgical) brightCapMaskPixels++;
-            if (isGlove) gloveBlueBlackPixels++;
-            if (isHair) darkHairPixels++;
-          }
-        }
-        return total > 0 ? {
-          skinRatio: skinPixels / total,
-          coverRatio: brightCapMaskPixels / total,
-          gloveRatio: gloveBlueBlackPixels / total,
-          hairRatio: darkHairPixels / total
-        } : { skinRatio: 0, coverRatio: 0, gloveRatio: 0, hairRatio: 0 };
-      }
-
-      // 1. فحص طاقية الشعر (أعلى 14% من جسم الشخص)
-      if (activeRules.cap) {
-        const headTop = analyzeRegion(0.0, 0.14, 0.25, 0.75);
-        if (headTop.coverRatio < 0.22 && (headTop.hairRatio > 0.35 || headTop.skinRatio > 0.25)) {
-          violations.push('بدون طاقية شعر');
-        }
-      }
-
-      // 2. فحص الكمامة (من 14% إلى 28% - منطقة الأنف والفم)
-      if (activeRules.mask) {
-        const lowerFace = analyzeRegion(0.14, 0.28, 0.30, 0.70);
-        if (lowerFace.coverRatio < 0.24 && lowerFace.skinRatio > 0.34) {
-          violations.push('بدون كمامة');
-        }
-      }
-
-      // 3. فحص القفازات (من 45% إلى 72% - منطقة اليدين أثناء العمل)
-      if (activeRules.gloves) {
-        const handsZone = analyzeRegion(0.45, 0.72, 0.10, 0.90);
-        if (handsZone.skinRatio > 0.16 && handsZone.gloveRatio < 0.14) {
-          violations.push('بدون قفازات');
-        }
-      }
-
-      return violations;
-    }
-
-    // التقاط صورة المخالفة مع ختم البيانات وإرسالها للرقم
-    async function triggerViolationCapture(fullBbox, violationsList) {
+    // التقاط صورة المخالفة وتوثيقها وإرسالها
+    function triggerViolationCapture(empName, violationsList) {
       if (!autoSnapEnabled) return;
-      const empName = await identifyEmployee(fullBbox);
       const now = Date.now();
       const key = `${empName}_${violationsList.join('_')}`;
 
-      // منع تكرار الالتقاط لنفس الموظف ونفس المخالفة قبل مرور 15 ثانية
-      if (lastViolationCooldown[key] && (now - lastViolationCooldown[key] < 15000)) return;
+      if (lastViolationCooldown[key] && (now - lastViolationCooldown[key] < 12000)) return;
       lastViolationCooldown[key] = now;
 
-      // إنشاء صورة توثيقية عالية الوضوح مع ختم البيانات
       const snapCanvas = document.createElement('canvas');
       snapCanvas.width = canvas.width;
       snapCanvas.height = canvas.height + 76;
       const sCtx = snapCanvas.getContext('2d');
 
-      // رسم إطار الكاميرا الحالي بالمربعات
       sCtx.drawImage(canvas, 0, 0);
-
-      // شريط التوثيق السفلي داخل الصورة الملتقطة
       sCtx.fillStyle = '#090d14';
       sCtx.fillRect(0, canvas.height, snapCanvas.width, 76);
       sCtx.strokeStyle = '#ff2a55';
@@ -804,18 +904,17 @@
       sCtx.direction = 'rtl';
       sCtx.textAlign = 'right';
       sCtx.fillStyle = '#ff5c7c';
-      sCtx.font = 'bold 16px system-ui, sans-serif';
-      sCtx.fillText(`🚨 مخالفة صحية: ${reasonText}  |  الموظف: ${empName}`, snapCanvas.width - 14, canvas.height + 28);
+      sCtx.font = 'bold 15px system-ui, sans-serif';
+      sCtx.fillText(`🚨 مخالفة: ${reasonText}  |  الموظف: ${empName}`, snapCanvas.width - 14, canvas.height + 28);
 
       sCtx.fillStyle = '#f5d36c';
-      sCtx.font = 'bold 13px system-ui, sans-serif';
+      sCtx.font = 'bold 12px system-ui, sans-serif';
       sCtx.fillText(`الوقت: ${timeStr}  |  إعداد وتقديم: هاني جعره (773329391)`, snapCanvas.width - 14, canvas.height + 56);
 
       const dataUrl = snapCanvas.toDataURL('image/jpeg', 0.88);
       totalSnapshots++;
       snapCountEl.textContent = totalSnapshots;
 
-      // إضافة البطاقة إلى سجل المخالفات في الصفحة
       const waText = encodeURIComponent(
         `🚨 *تنبيه رقابة جودة المطعم*\n` +
         `👤 *الموظف:* ${empName}\n` +
@@ -841,9 +940,8 @@
       `;
       violationsGrid.prepend(card);
 
-      // الإرسال الصامت التلقائي إذا تم تفعيل Bot API أو Ultramsg
       if (alertConfig.mode === 'telegram' && alertConfig.token && alertConfig.chatId) {
-        snapCanvas.toBlob(async (blob) => {
+        snapCanvas.toBlob((blob) => {
           const formData = new FormData();
           formData.append('chat_id', alertConfig.chatId);
           formData.append('photo', blob, 'violation.jpg');
@@ -858,7 +956,7 @@
             token: alertConfig.token,
             to: alertConfig.phone,
             image: dataUrl,
-            caption: `🚨 مخالفة صحية في المطعم | الموظف: ${empName} | المخالفة: ${reasonText} | ${timeStr}`
+            caption: `🚨 مخالفة صحية | الموظف: ${empName} | المخالفة: ${reasonText} | ${timeStr}`
           })
         }).catch(() => {});
       }
@@ -868,9 +966,10 @@
       violationsGrid.innerHTML = '';
       totalSnapshots = 0;
       snapCountEl.textContent = '0';
+      lastViolationCooldown = {};
     });
 
-    // حلقة التحليل الذكية في الخلفية
+    // حلقة التحليل المستمرة
     async function detectionLoop() {
       const sourceReady = useIpCamera ? (ipStreamImg.complete && ipStreamImg.naturalWidth > 0) : (video.readyState === 4);
       if (cocoModel && sourceReady && aiCanvas.width > 0) {
@@ -878,19 +977,8 @@
           const src = useIpCamera ? ipStreamImg : video;
           aiCtx.drawImage(src, 0, 0, aiCanvas.width, aiCanvas.height);
 
-          const raw = await cocoModel.detect(aiCanvas, 6, 0.55);
+          const raw = await cocoModel.detect(aiCanvas, 6, 0.52);
           const persons = raw.filter(p => p.class === 'person');
-
-          // إذا كان هناك نموذج Teachable Machine مخصص للمطعم
-          let customViolations = [];
-          if (tmModel && persons.length > 0) {
-            const tmPreds = await tmModel.predict(aiCanvas);
-            tmPreds.forEach(p => {
-              if (p.probability > 0.78 && !p.className.includes('ملتزم')) {
-                customViolations.push(p.className);
-              }
-            });
-          }
 
           const scaleX = canvas.width / aiCanvas.width;
           const scaleY = canvas.height / aiCanvas.height;
@@ -907,21 +995,26 @@
               p.bbox[3] * scaleY
             ];
 
-            const violations = tmModel ? customViolations : checkHygieneZones(p.bbox);
+            const { violations, empName } = await inspectPersonHygieneAndIdentity(src, fullBox, p.bbox);
             const hasViolation = violations.length > 0;
 
             if (hasViolation) {
               errTotal++;
-              triggerViolationCapture(fullBox, violations);
+              nextTracked.push({
+                bbox: fullBox,
+                hasViolation: true,
+                label: `${empName} | ${violations.join('، ')}`
+              });
+              // تأجيل الالتقاط 40ms لضمان رسم المربع الأحمر على الشاشة قبل حفظ الصورة
+              setTimeout(() => triggerViolationCapture(empName, violations), 40);
             } else {
               okTotal++;
+              nextTracked.push({
+                bbox: fullBox,
+                hasViolation: false,
+                label: `${empName} | ملتزم ✔`
+              });
             }
-
-            nextTracked.push({
-              bbox: fullBox,
-              hasViolation,
-              label: hasViolation ? `مخالفة: ${violations.join('، ')}` : 'موظف ملتزم ✔'
-            });
           }
 
           trackedStaff = nextTracked;
@@ -937,10 +1030,10 @@
           }
         } catch (e) {}
       }
-      setTimeout(detectionLoop, 220);
+      setTimeout(detectionLoop, 240);
     }
 
-    // حلقة الرسم الانسيابية (30 FPS بدون تقطيع)
+    // حلقة الرسم الانسيابية
     let frameCounter = 0;
     let lastFpsTime = performance.now();
 
@@ -961,7 +1054,7 @@
       ctx.textAlign = 'left';
 
       const lineW = Math.max(3, Math.round(canvas.width / 190));
-      const fontSize = Math.max(14, Math.round(canvas.width / 36));
+      const fontSize = Math.max(13, Math.round(canvas.width / 38));
       ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
 
       trackedStaff.forEach(item => {
@@ -984,7 +1077,6 @@
         ctx.fillText(item.label, badgeX + 9, badgeY + fontSize + 1);
       });
 
-      // الشريط السفلي الدائم باسمك ورقمك
       const barH = Math.max(26, Math.round(canvas.height / 18));
       ctx.fillStyle = 'rgba(5, 7, 11, 0.78)';
       ctx.fillRect(0, canvas.height - barH, canvas.width, barH);
@@ -1012,7 +1104,6 @@
       }
     }
 
-    // تسجيل الفيديو الانسيابي
     let mediaRecorder = null, recordedChunks = [], isRecording = false;
     const recordBtn = document.getElementById('recordBtn');
     recordBtn.addEventListener('click', () => {
@@ -1048,7 +1139,7 @@
       statusBadge.textContent = 'الرقابة نشطة ومستقرة';
       statusBadge.className = 'status-badge ready';
       detectionLoop();
-      loadFaceModels(); // تحميل محرك التعرف على الوجوه في الخلفية
+      loadFaceModels();
     }
 
     init();
